@@ -3,10 +3,10 @@ using System.Text.Json;
 namespace AchievementLabs.Desktop;
 public sealed partial class DesktopModel
 {
-    private string publicCatalogQuery = "", publicCatalogStatus = "Local Xbox catalog; search names or exact title IDs. No Xbox requests are made by catalog search.";
+    private string publicCatalogQuery = "", publicCatalogStatus = "Loading the official game catalog...";
     private CancellationTokenSource? publicCatalogSearchCancellation;
     private static readonly HttpClient publicMetadataHttp = PublicCatalogClient.CreateHttpClient();
-    private PublicCatalogClient.Title[] publicCatalogTitles = XboxTitleCatalog.Search("").Items;
+    private PublicCatalogClient.Title[] publicCatalogTitles = [];
     public string PublicCatalogQuery { get => publicCatalogQuery; set { publicCatalogQuery=value??""; publicCatalogSearchCancellation?.Cancel(); Changed(); } }
     public string PublicCatalogStatus { get => publicCatalogStatus; private set { publicCatalogStatus=value; Changed(); } }
     public PublicCatalogClient.Title[] PublicCatalogTitles { get => publicCatalogTitles; private set { publicCatalogTitles=value; Changed(); } }
@@ -19,10 +19,13 @@ public sealed partial class DesktopModel
         try
         {
             var query=PublicCatalogQuery;
-            var page=await Task.Run(()=>XboxTitleCatalog.Search(query),search.Token);
-            if(search.IsCancellationRequested)return;
-            PublicCatalogTitles=page.Items;
-            PublicCatalogStatus=$"Local SQLite-derived catalog: {XboxTitleCatalog.Count:N0} titles | {page.TotalMatched:N0} matches | showing {page.Items.Length}. No Xbox requests.";
+            var titles = await Task.Run(eventCatalog.OfficialTitles, search.Token);
+            if (search.IsCancellationRequested) return;
+            var key = TitleSearchText.Key(query);
+            var matches = titles.Where(t => t.TitleId == query.Trim() || TitleSearchText.Key(t.Name).Contains(key)).ToArray();
+            PublicCatalogTitles = matches;
+            PublicCatalogStatus = $"Official catalog | {titles.Length:N0} games | {matches.Length:N0} matches";
+
         }
         catch(OperationCanceledException) { }
         catch(ArgumentException error) { PublicCatalogStatus=error.Message; }

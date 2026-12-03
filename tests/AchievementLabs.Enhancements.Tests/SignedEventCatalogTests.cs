@@ -250,10 +250,10 @@ public static class SignedEventCatalogTests
             Assert(client.GetTitleAsync("502", default).GetAwaiter().GetResult().AchievementIds.SequenceEqual(new[] { "1" }), "Title mapping loads");
             Assert(ClientAchievement(client, "502") == "c40" && client.TitleCatalogStatus("502") is { Revision: 40, Source: "catalog" }, "Cache title 40 beats snapshot title 30 even though the marker is 50");
             Assert(ClientAchievement(client, "503") == "s30" && client.TitleCatalogStatus("503") is { Revision: 30, Source: "bundled" }, "Snapshot title 30 beats catalog title 20");
-            client.GetTitleAsync("501", default).GetAwaiter().GetResult();
-            Assert(ClientAchievement(client, "501") == "events" && client.TitleCatalogStatus("501") is { Revision: 50, Source: "bundled" }, "Events/-only title answers from Events/ at the marker revision");
+            Assert(client.GetTitleAsync("501", default).GetAwaiter().GetResult().AchievementIds.Length == 0 && client.TitleCatalogStatus("501") == null, "Legacy-only title is absent");
             var support = client.GetLibrarySupport();
-            Assert(support["501"].CatalogSource == "bundled" && support["502"].CatalogRevision == 40 && support["504"].Available, "Library support carries per-title revision and source");
+            Assert(!support.ContainsKey("501") && support["502"].CatalogRevision == 40 && support["504"].Available, "Library uses signed membership");
+            Assert(client.OfficialTitles().Select(t => t.TitleId).Order().SequenceEqual(new[] { "502", "503", "504" }), "Discovery includes newly published games and excludes legacy games");
 
             // Refresh between the two requests of one achievement: the resume checkpoint must restart at request 1.
             var entry = new AchievementLabs.Models.AutoUnlockQueueEntry { AchievementId = "1" };
@@ -280,16 +280,16 @@ public static class SignedEventCatalogTests
             server.Offline = true;
             client.RefreshUpstreamAsync(http, true, default).GetAwaiter().GetResult();
             server.Offline = false;
-            Assert(server.ReleaseCalls == releaseCalls + 1 && client.UpstreamStatus.Contains("Release-zip fallback") && ClientAchievement(client, "502") == "c61", "Unreachable signed catalog falls back to the release zip; data retained");
+            Assert(server.ReleaseCalls == releaseCalls && client.UpstreamStatus.Contains("unreachable") && ClientAchievement(client, "502") == "c61", "Unreachable signed catalog retains signed data offline");
 
             // A custom pack overrides an official title and is flagged.
             var pack = new JObject { ["schemaVersion"] = 1, ["titles"] = new JObject { ["504"] = new JObject { ["template"] = Template("504"),
                 ["recipes"] = new JObject { ["recipes"] = new JObject { ["1"] = new JArray { new JArray { new JObject { ["target"] = "REPLACEACH", ["value"] = "custom" } } } } } } } };
             Assert(client.ImportEventPackAsync(pack.ToString(), default).GetAwaiter().GetResult() == 1, "Custom pack imported");
-            Assert(client.GetLibrarySupport()["504"] is { CustomOverride: true, CatalogSource: "custom" } && client.TitleCatalogStatus("504") is { OverridesOfficial: true }, "Custom override is flagged");
-            Assert(ClientAchievement(client, "504") == "custom", "Custom pack wins for its title");
+            Assert(client.GetLibrarySupport()["504"] is { CustomOverride: false, CatalogSource: "catalog" } && client.TitleCatalogStatus("504") is { OverridesOfficial: false }, "Official catalog wins over an imported pack");
+            Assert(ClientAchievement(client, "504") == "c60", "Official title retains its signed mapping");
         }
         finally { Directory.Delete(dir, true); }
-        Console.WriteLine("PASS: signed catalog: precedence, per-title isolation, signature, rollback, sha mismatch, no-op refresh, bundled snapshot, refresh during queue, fallback signal, never-cached tombstones, signed cache authority, revision scale, P-256 OID, client end-to-end, checkpoint reset, fallback only on Unreachable, custom override.");
+        Console.WriteLine("PASS: signed catalog: precedence, per-title isolation, signature, rollback, sha mismatch, no-op refresh, bundled snapshot, refresh during queue, fallback signal, never-cached tombstones, signed cache authority, revision scale, P-256 OID, client end-to-end, checkpoint reset, offline retention, official discovery and custom precedence.");
     }
 }
