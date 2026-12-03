@@ -45,13 +45,16 @@ internal static class CatalogStatsChecks
                 statsTitles.Add(((c.Name, 1, Encoding.UTF8.GetBytes(new JObject { ["titleId"] = c.Name, ["revision"] = 1, ["data"] = null,
                     ["template"] = File.ReadAllText(Path.Combine(source, c.Name, c.Name + ".json")), ["stats"] = c.Value.DeepClone() }.ToString()))));
             SignedEventCatalogTests.Publish(server, key, SignedEventCatalogTests.Catalog(2, titles.ToArray(), statsTitles.ToArray()));
-            var signed = new SignedEventCatalog(Path.Combine(root, "signed"), [], key.ExportSubjectPublicKeyInfoPem());
+            var signed = new SignedEventCatalog(Path.Combine(root, "signed"), [], key.ExportSubjectPublicKeyInfoPem(), downloadHttp: http);
             await signed.RefreshAsync(http, true);
+            foreach (var title in titles) await signed.StatDataAsync(title.Item1);
+            foreach (var title in statsTitles) await signed.StatDataAsync(title.Item1);
             using var client = new EventCatalogClient(signed, Path.Combine(root, "cache"));
             Check(signed.StatData("4294967001") == null && signed.StatData("99999") == null, "Titles without catalog stats return no stat data");
 
             var events = Path.Combine(root, "Events"); // never created: no local folder
-            var account = new NativeAccountContext { XAUTH = "synthetic", XUIDOnly = "123", EventsDirectory = events, CatalogStats = client.CatalogStats };
+            var account = new NativeAccountContext { XAUTH = "synthetic", XUIDOnly = "123", EventsDirectory = events,
+                CatalogStats = client.CatalogStats, CatalogStatsAsync = client.CatalogStatsAsync };
             var vm = new StatsEditorViewModel(new NativeNotices(_ => { }), account,
                 _ => throw new Exception("Catalog stat loading must not make account API requests."), allowRemoteCatalog: false);
             try
@@ -80,6 +83,23 @@ internal static class CatalogStatsChecks
                     statOnlyLoaded++;
                 }
                 Check(statOnlyLoaded > 0, "No stat-only title was loaded by the editor.");
+                var coldSigned = new SignedEventCatalog(Path.Combine(root, "cold-signed"), [], key.ExportSubjectPublicKeyInfoPem(), downloadHttp: http);
+                await coldSigned.RefreshAsync(http, true);
+                using var coldClient = new EventCatalogClient(coldSigned, Path.Combine(root, "cold-cache"));
+                var coldAccount = new NativeAccountContext { XAUTH = "synthetic", XUIDOnly = "123", EventsDirectory = events,
+                    CatalogStats = coldClient.CatalogStats, CatalogStatsAsync = coldClient.CatalogStatsAsync };
+                var coldVm = new StatsEditorViewModel(new NativeNotices(_ => { }), coldAccount,
+                    _ => throw new Exception("On-demand catalog stats must not make account API requests."), allowRemoteCatalog: false);
+                try
+                {
+                    var selected = statOnly[0].Name;
+                    var beforeSelected = server.TitleDownloads;
+                    coldVm.TitleId = selected;
+                    await coldVm.LoadStats();
+                    Check(server.TitleDownloads == beforeSelected + 1 && coldSigned.StatData(selected) != null,
+                        "Loading one stat-only game downloads only its selected signed bundle.");
+                }
+                finally { coldVm.ReleaseClient(); }
                 foreach (var empty in new[] { "4294967001", "4294967002" })
                 {
                     vm.TitleId = empty; vm.RefreshSupport();

@@ -23,6 +23,7 @@ public sealed class NativeAccountContext
     public string EventsDirectory { get; set; } = "";
     /// <summary>Stat definitions/template from the verified signed catalog; a local Events folder entry takes priority.</summary>
     public Func<string, AchievementLabs.Core.CatalogStatData?>? CatalogStats { get; set; }
+    public Func<string, CancellationToken, Task<AchievementLabs.Core.CatalogStatData?>>? CatalogStatsAsync { get; set; }
     public Func<CancellationToken, Task>? EnsureAuthorizationAsync { get; set; }
     public Func<CancellationToken, Task>? EnsureEventTokenAsync { get; set; }
     public Action? EventTokenRejected { get; set; }

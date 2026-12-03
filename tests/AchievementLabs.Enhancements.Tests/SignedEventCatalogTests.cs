@@ -72,6 +72,17 @@ public static class SignedEventCatalogTests
     }
     static string Achievement(SignedEventCatalog catalog, string id) =>
         JObject.Parse(catalog.PayloadsAsync(id, "1", "0", default).GetAwaiter().GetResult().Payloads[0])["data"]!["baseData"]!["properties"]!["AchievementID"]!.ToString();
+    static CatalogRefreshOutcome RefreshAndLoad(SignedEventCatalog catalog, HttpClient http, Server server, bool force = true, bool startup = false)
+    {
+        var outcome = catalog.RefreshAsync(http, force, default, startup).GetAwaiter().GetResult();
+        if (outcome is not (CatalogRefreshOutcome.Applied or CatalogRefreshOutcome.Unchanged)) return outcome;
+        var manifest = JObject.Parse(Encoding.UTF8.GetString(server.Files[Base + "manifest.json"]));
+        foreach (var title in ((JObject)manifest["titles"]!).Properties().Where(p => (bool?)p.Value["enabled"] == true))
+            try { catalog.PayloadsAsync(title.Name, "1", "0", default).GetAwaiter().GetResult(); } catch (InvalidOperationException) { }
+        foreach (var title in (manifest["statsTitles"] as JObject ?? new JObject()).Properties())
+            try { catalog.StatDataAsync(title.Name).GetAwaiter().GetResult(); } catch (InvalidOperationException) { }
+        return outcome;
+    }
     public static void Run()
     {
         var dir = Path.Combine(Path.GetTempPath(), "labs-signed-catalog-" + Guid.NewGuid().ToString("N"));
@@ -82,14 +93,17 @@ public static class SignedEventCatalogTests
             var pem = key.ExportSubjectPublicKeyInfoPem();
             var server = new Server(); using var http = new HttpClient(server);
             var cache = Path.Combine(dir, "cache");
-            SignedEventCatalog Open() => new(cache, ["345903534"], pem);
+            SignedEventCatalog Open() => new(cache, ["345903534"], pem, downloadHttp: http);
 
             // Initial accept: three good titles and one disabled title.
             var v1 = Catalog(10, ("101", 1, Bundle("101", 1, "1")), ("102", 1, Bundle("102", 1, "1")), ("103", 1, Bundle("103", 1, "1")), ("104", 1, null));
             Publish(server, key, v1);
             var catalog = Open();
             Assert(catalog.KnownTitleIds.Length == 0 && catalog.LibrarySupport().Count == 0 && catalog.AcceptedRevision == 0, "No event data before the signed catalog (or its cache) loads");
-            Assert(catalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied && server.TitleDownloads == 3, "Initial manifest downloads enabled titles: " + catalog.Status);
+            Assert(catalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied && server.TitleDownloads == 0
+                && catalog.LibrarySupport().Count == 4, "Initial refresh loads only the signed manifest: " + catalog.Status);
+            Assert(Achievement(catalog, "101") == "1" && server.TitleDownloads == 1, "Opening one title downloads only its verified bundle");
+            Assert(RefreshAndLoad(catalog, http, server) == CatalogRefreshOutcome.Unchanged && server.TitleDownloads == 3, "Remaining titles load on demand");
             Assert(Achievement(catalog, "101") == "1" && !catalog.LibrarySupport()["104"].Available && catalog.AcceptedRevision == 10, "Accepted titles serve payloads; disabled titles are unavailable");
             Assert(catalog.LibrarySupport()["101"] is { CatalogRevision: 1, CatalogSource: "catalog", CatalogError: null }, "Per-title revision and source are exposed");
             var statePath = Path.Combine(cache, "state.json");
@@ -100,10 +114,21 @@ public static class SignedEventCatalogTests
             Assert(catalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Unchanged && server.TitleDownloads == downloads, "Unchanged manifest causes no downloads");
             Assert(catalog.RefreshAsync(http).GetAwaiter().GetResult() == CatalogRefreshOutcome.Throttled, "Hourly throttle applies to unforced checks");
 
+            // A previously accepted manifest does not mean every title file is present. Repair the selected file
+            // after a restart even when the manifest bytes and advisory failure list are unchanged.
+            var missing102 = v1.Titles.Keys.Single(k => k.StartsWith("titles/102.", StringComparison.Ordinal));
+            File.Delete(Path.Combine(cache, missing102.Replace('/', Path.DirectorySeparatorChar)));
+            var repaired = Open();
+            var beforeRepair = server.TitleDownloads;
+            Assert(repaired.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Unchanged
+                && server.TitleDownloads == beforeRepair, "Manifest refresh never downloads missing title files");
+            Assert(Achievement(repaired, "102") == "1" && server.TitleDownloads == beforeRepair + 1,
+                "Selecting a title repairs its missing verified cache file");
+
             // One bad title among good ones: 102 renders with the wrong title id; 101 and 103 still update; 102 keeps its last good version.
             var v2 = Catalog(11, ("101", 2, Bundle("101", 2, "2")), ("102", 2, Bundle("102", 2, "2", templateId: "999")), ("103", 2, Bundle("103", 2, "2")), ("104", 1, null));
             Publish(server, key, v2);
-            Assert(catalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied, "Partial update applies");
+            Assert(RefreshAndLoad(catalog, http, server) == CatalogRefreshOutcome.Applied, "Partial update applies");
             Assert(Achievement(catalog, "101") == "2" && Achievement(catalog, "103") == "2" && Achievement(catalog, "102") == "1", "Bad title keeps its previous good version while others apply");
             Assert(catalog.LastError("102") != null && catalog.LastError("101") == null && catalog.Status.Contains("1 title failures: 102"), "Per-title failure recorded and shown: " + catalog.Status);
             Assert(Achievement(Open(), "102") == "1" && Open().LastError("102") != null, "Last good version and failure survive restart");
@@ -113,7 +138,7 @@ public static class SignedEventCatalogTests
             var tampered = v3.Titles.Keys.Single(k => k.StartsWith("titles/103.", StringComparison.Ordinal));
             var forged = Bundle("103", 3, "9"); v3.Titles[tampered] = forged;
             Publish(server, key, v3);
-            catalog.RefreshAsync(http, true).GetAwaiter().GetResult();
+            RefreshAndLoad(catalog, http, server);
             Assert(Achievement(catalog, "101") == "3" && Achievement(catalog, "103") == "2" && catalog.LastError("103") is { } shaError && (shaError.Contains("sha256") || shaError.Contains("size")), "sha/size mismatch rejects only that title");
 
             // Bad signature: nothing changes on disk or in memory.
@@ -148,28 +173,28 @@ public static class SignedEventCatalogTests
 
             // Refresh while a queue is active: in-flight payload builds use the old snapshot until the atomic swap.
             var queueCache = Path.Combine(dir, "queue");
-            var queued = new SignedEventCatalog(queueCache, [], pem);
+            var queued = new SignedEventCatalog(queueCache, [], pem, downloadHttp: http);
             Publish(server, key, Catalog(1, ("201", 1, Bundle("201", 1, "1"))));
-            queued.RefreshAsync(http, true).GetAwaiter().GetResult();
+            RefreshAndLoad(queued, http, server);
             Publish(server, key, Catalog(2, ("201", 2, Bundle("201", 2, "2"))));
             server.TitleGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var refresh = Task.Run(() => queued.RefreshAsync(http, false, default, startup: true));
-            var seen = new List<string>();
-            for (int i = 0; i < 20; i++) seen.Add(Achievement(queued, "201"));
-            Assert(seen.All(v => v == "1") && !refresh.IsCompleted, "Queue keeps unlocking on the old snapshot while refresh downloads");
+            Assert(queued.RefreshAsync(http, false, default, startup: true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied,
+                "Manifest refresh completes without downloading a title");
+            var refresh = Task.Run(() => Achievement(queued, "201"));
+            Assert(!refresh.Wait(100), "Selected title waits for its bundle without blocking manifest refresh");
             server.TitleGate.SetResult();
-            Assert(refresh.GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied && Achievement(queued, "201") == "2", "Next achievement uses the new snapshot");
+            Assert(refresh.GetAwaiter().GetResult() == "2", "Next achievement uses the new verified bundle");
             server.TitleGate = null;
 
             // A title dropped from a later accepted manifest stays disabled.
             Publish(server, key, Catalog(22, ("105", 1, Bundle("105", 1, "1"))));
-            catalog.RefreshAsync(http, true).GetAwaiter().GetResult();
+            RefreshAndLoad(catalog, http, server);
             Assert(!catalog.LibrarySupport()["101"].Available && catalog.LibrarySupport()["101"].CatalogSource == "catalog", "Removed title is disabled");
             bool removedBlocked = false;
             try { catalog.PayloadsAsync("101", "1", "0", default).GetAwaiter().GetResult(); } catch (InvalidOperationException) { removedBlocked = true; }
             Assert(removedBlocked && !Open().LibrarySupport()["101"].Available, "Removed title stays off after restart");
             Publish(server, key, Catalog(23, ("101", 8, Bundle("101", 8, "8")), ("105", 1, Bundle("105", 1, "1"))));
-            catalog.RefreshAsync(http, true).GetAwaiter().GetResult();
+            RefreshAndLoad(catalog, http, server);
             Assert(Achievement(catalog, "101") == "8", "Re-published title becomes available again");
 
             // Review fixes ---------------------------------------------------------------------------------------
@@ -177,30 +202,30 @@ public static class SignedEventCatalogTests
             // A title that never downloaded successfully (so was never cached) and is then dropped must stay
             // unavailable, including after restart.
             var tombCache = Path.Combine(dir, "tomb");
-            var tomb = new SignedEventCatalog(tombCache, [], pem);
+            var tomb = new SignedEventCatalog(tombCache, [], pem, downloadHttp: http);
             var tombV1 = Catalog(30, ("401", 5, Bundle("401", 5, "5")), ("402", 5, Bundle("402", 5, "5")));
             tombV1.Titles[tombV1.Titles.Keys.Single(k => k.StartsWith("titles/401.", StringComparison.Ordinal))] = Bundle("401", 5, "forged");
             Publish(server, key, tombV1);
-            tomb.RefreshAsync(http, true).GetAwaiter().GetResult();
-            Assert(tomb.LastError("401") != null && !tomb.LibrarySupport().ContainsKey("401") && Achievement(tomb, "402") == "5", "A title that fails validation is absent while others load");
+            RefreshAndLoad(tomb, http, server);
+            Assert(tomb.LastError("401") != null && tomb.LibrarySupport()["401"].CatalogError != null && Achievement(tomb, "402") == "5", "A failed title is reported while others load");
             Publish(server, key, Catalog(31, ("402", 5, Bundle("402", 5, "5"))));
-            tomb.RefreshAsync(http, true).GetAwaiter().GetResult();
+            RefreshAndLoad(tomb, http, server);
             Assert(!tomb.LibrarySupport()["401"].Available && tomb.LibrarySupport()["402"].Available, "Never-cached title dropped by the catalog is unavailable");
             Assert(!new SignedEventCatalog(tombCache, [], pem).LibrarySupport()["401"].Available, "Dropped never-cached title stays off after restart");
 
             // state.json is not authoritative: a corrupted floor is ignored and real manifests are still accepted.
             var floorCache = Path.Combine(dir, "floor");
             Publish(server, key, Catalog(5, ("301", 5, Bundle("301", 5, "5"))));
-            new SignedEventCatalog(floorCache, [], pem).RefreshAsync(http, true).GetAwaiter().GetResult();
+            RefreshAndLoad(new SignedEventCatalog(floorCache, [], pem, downloadHttp: http), http, server);
             var floorState = Path.Combine(floorCache, "state.json");
             var tamperedState = JObject.Parse(File.ReadAllText(floorState)); tamperedState["manifestRevision"] = 2147483647; File.WriteAllText(floorState, tamperedState.ToString());
-            var floorCatalog = new SignedEventCatalog(floorCache, [], pem);
+            var floorCatalog = new SignedEventCatalog(floorCache, [], pem, downloadHttp: http);
             Assert(floorCatalog.AcceptedRevision == 5 && Achievement(floorCatalog, "301") == "5", "Floor and titles come from the verified cached manifest, not state.json");
             Publish(server, key, Catalog(6, ("301", 6, Bundle("301", 6, "6"))));
             Assert(floorCatalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied && Achievement(floorCatalog, "301") == "6", "Real newer manifest accepted despite a corrupted state floor");
             // A cached manifest whose signature no longer verifies discards the cache: floor 0 and no event data until a refresh.
             File.WriteAllText(Path.Combine(floorCache, "manifests", "6.json.sig"), Convert.ToBase64String(new byte[64]));
-            var discarded = new SignedEventCatalog(floorCache, [], pem);
+            var discarded = new SignedEventCatalog(floorCache, [], pem, downloadHttp: http);
             Assert(discarded.AcceptedRevision == 0 && !discarded.LibrarySupport().ContainsKey("301"), "Unverifiable cache is discarded; nothing unsigned is served");
 
             // Title revision above its manifest revision breaks the shared scale and is rejected.
@@ -220,18 +245,18 @@ public static class SignedEventCatalogTests
                 if (template != null) b["template"] = template; return Encoding.UTF8.GetBytes(b.ToString()); }
             var statStats = JObject.Parse("{\"Stats\":{\"S\":{\"Type\":\"Integer\"}},\"StatsMode\":\"Event\"}");
             var statCache = Path.Combine(dir, "statonly");
-            var statCatalog = new SignedEventCatalog(statCache, [], pem);
+            var statCatalog = new SignedEventCatalog(statCache, [], pem, downloadHttp: http);
             // statsTitles: 601 good; 602 null stats, 603 no template, 605 blank template, 606 an event bundle. titles: 607 a stat-only bundle.
             Publish(server, key, Catalog(70, [("604", 70, Bundle("604", 70, "e")), ("607", 70, StatOnly("607", 70, statStats, Template("607")))],
                 [("601", 70, StatOnly("601", 70, statStats, Template("601"))), ("602", 70, StatOnly("602", 70, null, Template("602"))),
                  ("603", 70, StatOnly("603", 70, statStats, null)), ("605", 70, StatOnly("605", 70, statStats, "  ")), ("606", 70, Bundle("606", 70, "x"))]));
-            Assert(statCatalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied, "Catalog with stat-only titles applies");
+            Assert(RefreshAndLoad(statCatalog, http, server) == CatalogRefreshOutcome.Applied, "Catalog with stat-only titles applies");
             Assert(statCatalog.StatData("601") is { } so && JToken.DeepEquals(so.Stats, statStats) && so.Template == Template("601"), "Stat-only bundle accepted and serves stats/template");
             Assert(!statCatalog.LibrarySupport().ContainsKey("601") && !statCatalog.KnownTitleIds.Contains("601"), "Stat-only title is not supported or discoverable");
             Assert(statCatalog.LastError("602") != null && statCatalog.LastError("603") != null && statCatalog.LastError("605") != null
                 && statCatalog.StatData("602") == null && statCatalog.StatData("603") == null && Achievement(statCatalog, "604") == "e", "Malformed stat-only bundles rejected without affecting others");
             Assert(statCatalog.LastError("606") != null && statCatalog.StatData("606") == null && !statCatalog.LibrarySupport().ContainsKey("606"), "An event bundle listed in statsTitles is rejected");
-            Assert(statCatalog.LastError("607") != null && statCatalog.StatData("607") == null && !statCatalog.LibrarySupport().ContainsKey("607"), "A stat-only bundle listed in titles is rejected");
+            Assert(statCatalog.LastError("607") != null && statCatalog.StatData("607") == null && statCatalog.LibrarySupport()["607"].CatalogError != null, "A stat-only bundle listed in titles is rejected");
             // An id in both maps rejects the whole manifest (same strictness as any invalid manifest entry).
             var both = Catalog(71, [("604", 70, Bundle("604", 70, "e")), ("601", 71, Bundle("601", 71, "1"))], [("601", 70, StatOnly("601", 70, statStats, Template("601")))]);
             Publish(server, key, both);
@@ -251,7 +276,7 @@ public static class SignedEventCatalogTests
             }
             // Dropping the stat-only title: its tombstone stays stat-only (persisted), including after a restart, so a pack still applies.
             Publish(server, key, Catalog(72, [("604", 70, Bundle("604", 70, "e"))], []));
-            statCatalog.RefreshAsync(http, true).GetAwaiter().GetResult();
+            RefreshAndLoad(statCatalog, http, server);
             Assert(statCatalog.StatData("601") == null && !statCatalog.LibrarySupport().ContainsKey("601"), "Dropped stat-only title serves no stats and is not an event title");
             using (var restartedClient = new EventCatalogClient(new SignedEventCatalog(statCache, [], pem), Path.Combine(dir, "statonly-packs")))
                 Assert(restartedClient.TitleCatalogStatus("601") is { Source: "custom" } && ClientAchievement(restartedClient, "601") == "packed",
@@ -259,17 +284,31 @@ public static class SignedEventCatalogTests
 
             // End to end through EventCatalogClient: no event data until the signed catalog loads, then catalog-only data.
             var clientRoot = Path.Combine(dir, "client");
-            var clientSigned = new SignedEventCatalog(Path.Combine(clientRoot, "signed"), ["345903534"], pem);
+            var clientSigned = new SignedEventCatalog(Path.Combine(clientRoot, "signed"), ["345903534"], pem, downloadHttp: http);
             using var client = new EventCatalogClient(clientSigned, Path.Combine(clientRoot, "cache"));
-            Assert(client.GetLibrarySupport().Count == 0 && client.GetTitleAsync("502", default).GetAwaiter().GetResult().AchievementIds.Length == 0
-                && client.OfficialTitles().Length == 0 && client.LocalTitleIds.Length == 0, "Client starts with no event data before the signed catalog loads");
+            Assert(client.GetLibrarySupport().Count == 0 && client.OfficialTitles().Length == 0 && client.LocalTitleIds.Length == 0,
+                "Client starts with no event data before the signed catalog loads");
             Publish(server, key, Catalog(60, ("502", 40, TwoRequestBundle("502", 40, "c40")), ("503", 20, Bundle("503", 20, "c20")), ("504", 60, Bundle("504", 60, "c60"))));
             var releaseCalls = server.ReleaseCalls;
+            var beforeClientRefresh = server.TitleDownloads;
             client.RefreshUpstreamAsync(http, true, default).GetAwaiter().GetResult();
+            Assert(server.TitleDownloads == beforeClientRefresh && client.OfficialTitles().Length == 3
+                && client.GetLibrarySupport().Count == 3, "A fresh client discovers all official titles from the manifest without downloading bundles");
+            using (var cold = new EventCatalogClient(new SignedEventCatalog(Path.Combine(dir, "cold-start"), [], pem, downloadHttp: http), Path.Combine(dir, "cold-packs")))
+            {
+                var beforeCold = server.TitleDownloads;
+                Assert(cold.GetCatalogAsync(default).GetAwaiter().GetResult().TitleIds.Length == 3 && server.TitleDownloads == beforeCold,
+                    "First catalog request fetches only the signed manifest");
+                Assert(ClientAchievement(cold, "503") == "c20" && server.TitleDownloads == beforeCold + 1,
+                    "Sending a selected game's payload fetches only its verified title bundle");
+                Assert(cold.GetTitleAsync("503", default).GetAwaiter().GetResult().AchievementIds.SequenceEqual(["1"])
+                    && server.TitleDownloads == beforeCold + 1, "Opening the same game reuses the verified cache");
+            }
             Assert(server.ReleaseCalls == releaseCalls, "Signed refresh never touches GitHub release assets");
             Assert(client.GetTitleAsync("502", default).GetAwaiter().GetResult().AchievementIds.SequenceEqual(new[] { "1" }), "Title mapping loads");
             Assert(ClientAchievement(client, "502") == "c40" && client.TitleCatalogStatus("502") is { Revision: 40, Source: "catalog" }, "Catalog title served with its revision");
             Assert(ClientAchievement(client, "503") == "c20" && client.TitleCatalogStatus("503") is { Revision: 20, Source: "catalog" }, "Every official title comes from the catalog");
+            Assert(ClientAchievement(client, "504") == "c60", "Another official title loads before the feed becomes unavailable");
             Assert(client.TitleCatalogStatus("501") == null, "Unknown title is absent");
             var support = client.GetLibrarySupport();
             Assert(!support.ContainsKey("501") && support["502"].CatalogRevision == 40 && support["504"].Available, "Library uses signed membership");
@@ -287,6 +326,7 @@ public static class SignedEventCatalogTests
             Assert(EventCheckpoint.Resume(persisted, client.PayloadFingerprint("502", "1"), 2, out var noReset) == 1 && noReset == null, "Unchanged recipe resumes at request 2");
             Publish(server, key, Catalog(61, ("502", 61, TwoRequestBundle("502", 61, "c61")), ("503", 20, Bundle("503", 20, "c20")), ("504", 60, Bundle("504", 60, "c60"))));
             client.RefreshUpstreamAsync(http, true, default).GetAwaiter().GetResult();
+            client.GetTitleAsync("502", default).GetAwaiter().GetResult();
             var after2 = client.PayloadFingerprint("502", "1");
             Assert(after2 != before2 && EventCheckpoint.Resume(persisted, after2, 2, out var resetReason) == 0 && persisted.EventRequestIndex == 0
                 && resetReason != null && resetReason.Contains("changed"), "Changed recipe after a mid-achievement refresh restarts at request 1 and says why");
