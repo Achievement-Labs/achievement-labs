@@ -40,9 +40,17 @@ public static class SignedEventCatalogTests
     { ["titleId"] = id, ["revision"] = revision, ["data"] = Block(value), ["template"] = Template(templateId ?? id), ["stats"] = null }.ToString());
 
     /// <summary>Builds a catalog: (id, revision, bundle bytes or null for disabled). Returns manifest bytes and title files by relative path.</summary>
-    internal static (byte[] Manifest, Dictionary<string, byte[]> Titles) Catalog(int revision, params (string Id, int Revision, byte[]? Bytes)[] titles)
+    internal static (byte[] Manifest, Dictionary<string, byte[]> Titles) Catalog(int revision, params (string Id, int Revision, byte[]? Bytes)[] titles) => Catalog(revision, titles, []);
+    /// <summary>As <see cref="Catalog(int, (string, int, byte[]?)[])"/> plus the optional statsTitles map (stat-only bundles).</summary>
+    internal static (byte[] Manifest, Dictionary<string, byte[]> Titles) Catalog(int revision, (string Id, int Revision, byte[]? Bytes)[] titles, (string Id, int Revision, byte[] Bytes)[] statsTitles)
     {
-        var entries = new JObject(); var files = new Dictionary<string, byte[]>();
+        var entries = new JObject(); var files = new Dictionary<string, byte[]>(); var stats = new JObject();
+        foreach (var (id, rev, bytes) in statsTitles)
+        {
+            var sha = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            var path = "titles/" + id + "." + sha[..12] + ".json"; files[path] = bytes;
+            stats[id] = new JObject { ["revision"] = rev, ["name"] = "S" + id, ["sha256"] = sha, ["size"] = bytes.Length, ["path"] = path };
+        }
         foreach (var (id, rev, bytes) in titles)
         {
             if (bytes == null) { entries[id] = new JObject { ["revision"] = rev, ["enabled"] = false, ["name"] = "T" + id, ["fullySupported"] = false, ["partiallySupported"] = false, ["achievements"] = 0 }; continue; }
@@ -51,6 +59,7 @@ public static class SignedEventCatalogTests
             entries[id] = new JObject { ["revision"] = rev, ["sha256"] = sha, ["size"] = bytes.Length, ["path"] = path, ["name"] = "T" + id, ["enabled"] = true, ["fullySupported"] = true, ["partiallySupported"] = false, ["achievements"] = 1 };
         }
         var manifest = new JObject { ["schema"] = 1, ["revision"] = revision, ["commit"] = new string('a', 40), ["generatedUtc"] = "2026-11-23T00:00:00Z", ["titles"] = entries };
+        if (stats.Count > 0) manifest["statsTitles"] = stats;
         return (Encoding.UTF8.GetBytes(manifest.ToString()), files);
     }
     internal static void Publish(Server server, ECDsa key, (byte[] Manifest, Dictionary<string, byte[]> Titles) catalog, byte[]? signatureOverride = null)
@@ -212,13 +221,22 @@ public static class SignedEventCatalogTests
             var statStats = JObject.Parse("{\"Stats\":{\"S\":{\"Type\":\"Integer\"}},\"StatsMode\":\"Event\"}");
             var statCache = Path.Combine(dir, "statonly");
             var statCatalog = new SignedEventCatalog(statCache, [], pem);
-            Publish(server, key, Catalog(70, ("601", 70, StatOnly("601", 70, statStats, Template("601"))), ("602", 70, StatOnly("602", 70, null, Template("602"))),
-                ("603", 70, StatOnly("603", 70, statStats, null)), ("605", 70, StatOnly("605", 70, statStats, "  ")), ("604", 70, Bundle("604", 70, "e"))));
+            // statsTitles: 601 good; 602 null stats, 603 no template, 605 blank template, 606 an event bundle. titles: 607 a stat-only bundle.
+            Publish(server, key, Catalog(70, [("604", 70, Bundle("604", 70, "e")), ("607", 70, StatOnly("607", 70, statStats, Template("607")))],
+                [("601", 70, StatOnly("601", 70, statStats, Template("601"))), ("602", 70, StatOnly("602", 70, null, Template("602"))),
+                 ("603", 70, StatOnly("603", 70, statStats, null)), ("605", 70, StatOnly("605", 70, statStats, "  ")), ("606", 70, Bundle("606", 70, "x"))]));
             Assert(statCatalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied, "Catalog with stat-only titles applies");
             Assert(statCatalog.StatData("601") is { } so && JToken.DeepEquals(so.Stats, statStats) && so.Template == Template("601"), "Stat-only bundle accepted and serves stats/template");
             Assert(!statCatalog.LibrarySupport().ContainsKey("601") && !statCatalog.KnownTitleIds.Contains("601"), "Stat-only title is not supported or discoverable");
             Assert(statCatalog.LastError("602") != null && statCatalog.LastError("603") != null && statCatalog.LastError("605") != null
                 && statCatalog.StatData("602") == null && statCatalog.StatData("603") == null && Achievement(statCatalog, "604") == "e", "Malformed stat-only bundles rejected without affecting others");
+            Assert(statCatalog.LastError("606") != null && statCatalog.StatData("606") == null && !statCatalog.LibrarySupport().ContainsKey("606"), "An event bundle listed in statsTitles is rejected");
+            Assert(statCatalog.LastError("607") != null && statCatalog.StatData("607") == null && !statCatalog.LibrarySupport().ContainsKey("607"), "A stat-only bundle listed in titles is rejected");
+            // An id in both maps rejects the whole manifest (same strictness as any invalid manifest entry).
+            var both = Catalog(71, [("604", 70, Bundle("604", 70, "e")), ("601", 71, Bundle("601", 71, "1"))], [("601", 70, StatOnly("601", 70, statStats, Template("601")))]);
+            Publish(server, key, both);
+            Assert(statCatalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Rejected && statCatalog.Status.Contains("both") && statCatalog.AcceptedRevision == 70
+                && statCatalog.StatData("601") != null, "Id in both titles and statsTitles rejects the manifest and keeps data");
             bool statOnlyBlocked = false; try { statCatalog.PayloadsAsync("601", "1", "0", default).GetAwaiter().GetResult(); } catch (InvalidOperationException) { statOnlyBlocked = true; }
             Assert(statOnlyBlocked, "Stat-only title never produces event payloads");
             Assert(new SignedEventCatalog(statCache, [], pem).StatData("601") != null, "Stat-only title survives restart from the verified cache");
@@ -231,6 +249,13 @@ public static class SignedEventCatalogTests
                 Assert(statClient.ImportEventPackAsync(statPack.ToString(), default).GetAwaiter().GetResult() == 1, "Custom pack imports for a stat-only title");
                 Assert(statClient.GetLibrarySupport()["601"].CatalogSource == "custom" && ClientAchievement(statClient, "601") == "packed" && statClient.CatalogStats("601") != null, "Custom pack provides events for a stat-only title; catalog stats still served");
             }
+            // Dropping the stat-only title: its tombstone stays stat-only (persisted), including after a restart, so a pack still applies.
+            Publish(server, key, Catalog(72, [("604", 70, Bundle("604", 70, "e"))], []));
+            statCatalog.RefreshAsync(http, true).GetAwaiter().GetResult();
+            Assert(statCatalog.StatData("601") == null && !statCatalog.LibrarySupport().ContainsKey("601"), "Dropped stat-only title serves no stats and is not an event title");
+            using (var restartedClient = new EventCatalogClient(new SignedEventCatalog(statCache, [], pem), Path.Combine(dir, "statonly-packs")))
+                Assert(restartedClient.TitleCatalogStatus("601") is { Source: "custom" } && ClientAchievement(restartedClient, "601") == "packed",
+                    "After restart, a dropped stat-only title's tombstone does not block its custom pack");
 
             // End to end through EventCatalogClient: no event data until the signed catalog loads, then catalog-only data.
             var clientRoot = Path.Combine(dir, "client");

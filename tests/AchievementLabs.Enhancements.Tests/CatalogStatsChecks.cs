@@ -40,10 +40,11 @@ internal static class CatalogStatsChecks
             var statOnly = stats.Properties().Where(p => index[p.Name] == null && p.Value is JObject t && (bool?)t["Enabled"] != false
                 && t["Stats"] is JObject { Count: > 0 } && File.Exists(Path.Combine(source, p.Name, p.Name + ".json"))).Take(25).ToArray();
             Check(statOnly.Length > 0, "No repository stat-only titles to publish.");
+            var statsTitles = new List<(string, int, byte[])>();
             foreach (var c in statOnly)
-                titles.Add((c.Name, 1, Encoding.UTF8.GetBytes(new JObject { ["titleId"] = c.Name, ["revision"] = 1, ["data"] = null,
-                    ["template"] = File.ReadAllText(Path.Combine(source, c.Name, c.Name + ".json")), ["stats"] = c.Value.DeepClone() }.ToString())));
-            SignedEventCatalogTests.Publish(server, key, SignedEventCatalogTests.Catalog(2, titles.ToArray()));
+                statsTitles.Add(((c.Name, 1, Encoding.UTF8.GetBytes(new JObject { ["titleId"] = c.Name, ["revision"] = 1, ["data"] = null,
+                    ["template"] = File.ReadAllText(Path.Combine(source, c.Name, c.Name + ".json")), ["stats"] = c.Value.DeepClone() }.ToString()))));
+            SignedEventCatalogTests.Publish(server, key, SignedEventCatalogTests.Catalog(2, titles.ToArray(), statsTitles.ToArray()));
             var signed = new SignedEventCatalog(Path.Combine(root, "signed"), [], key.ExportSubjectPublicKeyInfoPem());
             await signed.RefreshAsync(http, true);
             using var client = new EventCatalogClient(signed, Path.Combine(root, "cache"));

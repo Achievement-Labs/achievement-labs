@@ -57,7 +57,7 @@ public sealed class SignedEventCatalog
     private sealed record Failure(string Sha256, string Error);
     // Listed: every title id that appeared in an accepted manifest; ids later dropped become removed tombstones.
     private sealed record Snapshot(int ManifestRevision, string Commit, DateTime CheckedUtc, Dictionary<string, Title> Cached, Dictionary<string, Failure> Failures,
-        HashSet<string> Listed, byte[]? ManifestBytes = null);
+        HashSet<string> Listed, byte[]? ManifestBytes = null, HashSet<string>? StatsListed = null);
 
     private readonly string cacheDirectory;
     private readonly string publicKeyPem;
@@ -119,17 +119,22 @@ public sealed class SignedEventCatalog
         foreach (var v in verified.Values) listed.UnionWith(v.Entries.Keys);
         // Advisory: ids seen in manifests no longer retained. They can only produce removed tombstones (disable), never data.
         foreach (var token in state["listed"] as JArray ?? new JArray()) if (EventCatalogStorage.ValidId(token.ToString())) listed.Add(token.ToString());
+        // Stat-only membership (manifest statsTitles) of every listed id: from verified manifests, newest first, then advisory state.
+        // It only ever narrows a removed tombstone to "not an event title", so it never grants data.
+        var statsListed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var token in state["statsListed"] as JArray ?? new JArray()) if (EventCatalogStorage.ValidId(token.ToString())) statsListed.Add(token.ToString());
+        foreach (var (_, v) in verified) foreach (var (eid, e) in v.Entries) { if (e.StatOnly) statsListed.Add(eid); else statsListed.Remove(eid); }
         var cached = new Dictionary<string, Title>(StringComparer.Ordinal);
         var failures = new Dictionary<string, Failure>(StringComparer.Ordinal);
         foreach (var id in listed)
         {
             if (reserved.Contains(id)) continue;
-            if (!top.Entries.TryGetValue(id, out var entry)) { cached[id] = Disabled(id, 0) with { Removed = true, FromManifest = floor }; continue; }
+            if (!top.Entries.TryGetValue(id, out var entry)) { cached[id] = Disabled(id, 0) with { Removed = true, FromManifest = floor, StatOnly = statsListed.Contains(id) }; continue; }
             if (!entry.Enabled) { cached[id] = Disabled(id, entry.Revision) with { FromManifest = floor }; continue; }
             // Newest retained manifest whose title file is present and matches (a failed title keeps an older good one).
             foreach (var (rev, v) in verified.Reverse())
             {
-                if (!v.Entries.TryGetValue(id, out var e) || !e.Enabled) continue;
+                if (!v.Entries.TryGetValue(id, out var e) || !e.Enabled || e.StatOnly != entry.StatOnly) continue;
                 try { cached[id] = ParseBundle(id, e, File.ReadAllBytes(TitlePath(e.Path![7..])), rev, validate: false); break; }
                 catch (Exception error) when (IsDataError(error) || error is IOException or UnauthorizedAccessException) { }
             }
@@ -138,18 +143,34 @@ public sealed class SignedEventCatalog
             if (p.Value is JObject f) failures[p.Name] = new((string?)f["sha256"] ?? "", (string?)f["error"] ?? "Rejected.");
         DateTime checkedUtc = DateTime.MinValue;
         try { checkedUtc = (DateTime?)state["checkedUtc"] ?? DateTime.MinValue; } catch (Exception e) when (IsDataError(e)) { }
-        Volatile.Write(ref current, new(floor, (string?)top.Manifest["commit"] ?? "", checkedUtc, cached, failures, listed, top.Bytes));
+        Volatile.Write(ref current, new(floor, (string?)top.Manifest["commit"] ?? "", checkedUtc, cached, failures, listed, top.Bytes, statsListed));
         Status = StatusLine(Volatile.Read(ref current), null);
     }
 
-    private sealed record Entry(int Revision, string Sha256, long Size, string? Path, bool Enabled);
+    // StatOnly: the entry came from the manifest's optional statsTitles map (Stats editor data only, bundle "data": null).
+    private sealed record Entry(int Revision, string Sha256, long Size, string? Path, bool Enabled, bool StatOnly = false);
     private static IEnumerable<(string Id, Entry Entry)> Entries(JObject manifest)
     {
         if ((int?)manifest["schema"] != 1) throw new InvalidDataException("Unsupported catalog schema.");
         var manifestRevision = (int?)manifest["revision"] ?? throw new InvalidDataException("Manifest revision missing.");
         if (manifestRevision < 0) throw new InvalidDataException("Invalid manifest revision.");
         var titles = manifest["titles"] as JObject ?? throw new InvalidDataException("Manifest titles are missing.");
-        if (titles.Count > 5000) throw new InvalidDataException("Title limit exceeded.");
+        var statsTitles = manifest["statsTitles"] switch { null => new JObject(), JObject o => o, _ => throw new InvalidDataException("Manifest statsTitles must be an object.") };
+        if (titles.Count + statsTitles.Count > 5000) throw new InvalidDataException("Title limit exceeded.");
+        // Same strictness as any other invalid entry: an id in both maps rejects the whole manifest.
+        if (statsTitles.Properties().FirstOrDefault(p => titles.ContainsKey(p.Name)) is { } both)
+            throw new InvalidDataException("Title " + both.Name + " is listed in both titles and statsTitles.");
+        foreach (var p in statsTitles.Properties())
+        {
+            if (!EventCatalogStorage.ValidId(p.Name) || p.Value is not JObject t) throw new InvalidDataException("Invalid manifest stats title.");
+            var revision = (int?)t["revision"] ?? throw new InvalidDataException("Stats title revision missing.");
+            if (revision < 0 || revision > manifestRevision) throw new InvalidDataException("Stats title " + p.Name + " revision " + revision + " is above manifest revision " + manifestRevision + ".");
+            var sha = (string?)t["sha256"] ?? ""; var path = (string?)t["path"] ?? ""; var size = (long?)t["size"] ?? -1;
+            if (!Regex.IsMatch(sha, "^[0-9a-f]{64}$") || size is < 1 or > 64 * 1024 * 1024
+                || !Regex.IsMatch(path, @"^titles/" + p.Name + @"\.[0-9a-f]{12}\.json$"))
+                throw new InvalidDataException("Invalid manifest entry for stats title " + p.Name + ".");
+            yield return (p.Name, new(revision, sha, size, path, true, StatOnly: true));
+        }
         foreach (var p in titles.Properties())
         {
             if (!EventCatalogStorage.ValidId(p.Name) || p.Value is not JObject t) throw new InvalidDataException("Invalid manifest title.");
@@ -176,7 +197,10 @@ public sealed class SignedEventCatalog
         if ((string?)bundle["titleId"] != id || (int?)bundle["revision"] != entry.Revision) throw new InvalidDataException("Title identity or revision mismatch.");
         var template = bundle["template"]?.Type == JTokenType.String ? (string)bundle["template"]! : throw new InvalidDataException("Title template is missing.");
         if (bundle["stats"] is { } stats && stats.Type is not (JTokenType.Object or JTokenType.Null)) throw new InvalidDataException("Invalid title stats.");
-        if (bundle.TryGetValue("data", out var data) && data.Type == JTokenType.Null)
+        var data = bundle["data"];
+        if (entry.StatOnly != (data is { Type: JTokenType.Null }))
+            throw new InvalidDataException(entry.StatOnly ? "A statsTitles bundle must have \"data\": null." : "A titles bundle must carry event data.");
+        if (entry.StatOnly)
         {
             // Stat-only title: valid only with a stats object and a non-empty template. Never carries event mappings.
             if (bundle["stats"] is not JObject statOnly) throw new InvalidDataException("Stat-only title has no stats.");
@@ -285,7 +309,7 @@ public sealed class SignedEventCatalog
                 if (reserved.Contains(id)) continue;
                 var old = previous.Cached.GetValueOrDefault(id);
                 if (!entry.Enabled) { cached[id] = Disabled(id, entry.Revision) with { FromManifest = revision }; continue; }
-                if (old is { Enabled: true } && old.Sha256 == entry.Sha256) { cached[id] = old; continue; }
+                if (old is { Enabled: true } && old.Sha256 == entry.Sha256 && old.StatOnly == entry.StatOnly) { cached[id] = old; continue; }
                 if (!force && previous.Failures.GetValueOrDefault(id) is { } failed && failed.Sha256 == entry.Sha256 && !failed.Error.StartsWith("HTTP ", StringComparison.Ordinal))
                 { failures[id] = failed; if (old is { Removed: false }) cached[id] = old; continue; }
                 try
@@ -310,10 +334,13 @@ public sealed class SignedEventCatalog
             // cached or not, so a title that failed every download is still disabled after the catalog drops it.
             var inManifest = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
             var listed = new HashSet<string>(previous.Listed, StringComparer.Ordinal); listed.UnionWith(inManifest);
+            // Stat-only membership persists for dropped ids so their tombstones never become event titles (also across restarts).
+            var statsListed = new HashSet<string>(previous.StatsListed ?? [], StringComparer.Ordinal);
+            foreach (var (eid, e) in entries) { if (e.StatOnly) statsListed.Add(eid); else statsListed.Remove(eid); }
             foreach (var gone in listed.Where(id => !inManifest.Contains(id) && !reserved.Contains(id)))
                 cached[gone] = Disabled(gone, previous.Cached.GetValueOrDefault(gone)?.Revision ?? 0) with { Removed = true, FromManifest = revision,
-                    StatOnly = previous.Cached.GetValueOrDefault(gone)?.StatOnly == true }; // a dropped stat-only title stays out of event support
-            var next = new Snapshot(revision, (string?)manifest["commit"] ?? "", DateTime.UtcNow, cached, failures, listed, manifestBytes);
+                    StatOnly = statsListed.Contains(gone) }; // a dropped stat-only title stays out of event support
+            var next = new Snapshot(revision, (string?)manifest["commit"] ?? "", DateTime.UtcNow, cached, failures, listed, manifestBytes, statsListed);
             Directory.CreateDirectory(ManifestFolder);
             await WriteAtomicAsync(ManifestPath(revision) + ".sig", Encoding.ASCII.GetBytes(signature), ct).ConfigureAwait(false);
             await WriteAtomicAsync(ManifestPath(revision), manifestBytes, ct).ConfigureAwait(false);
@@ -361,7 +388,8 @@ public sealed class SignedEventCatalog
     {
         var failures = new JObject();
         foreach (var f in s.Failures.OrderBy(f => f.Key, StringComparer.Ordinal)) failures[f.Key] = new JObject { ["sha256"] = f.Value.Sha256, ["error"] = f.Value.Error };
-        var state = new JObject { ["manifestRevision"] = s.ManifestRevision, ["checkedUtc"] = s.CheckedUtc, ["listed"] = new JArray(s.Listed.OrderBy(x => x, StringComparer.Ordinal)), ["failures"] = failures };
+        var state = new JObject { ["manifestRevision"] = s.ManifestRevision, ["checkedUtc"] = s.CheckedUtc, ["listed"] = new JArray(s.Listed.OrderBy(x => x, StringComparer.Ordinal)),
+            ["statsListed"] = new JArray((s.StatsListed ?? []).OrderBy(x => x, StringComparer.Ordinal)), ["failures"] = failures };
         Directory.CreateDirectory(cacheDirectory);
         await WriteAtomicAsync(StatePath, new UTF8Encoding(false).GetBytes(state.ToString(Formatting.None)), ct).ConfigureAwait(false);
     }
