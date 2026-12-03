@@ -7,48 +7,31 @@ using Newtonsoft.Json.Linq;
 namespace AchievementLabs.Core;
 
 /// <summary>Per-title catalog status for the support badges and the Event catalogue status line.</summary>
-/// <param name="Source">"bundled", "catalog" or "custom".</param>
+/// <param name="Source">"catalog" or "custom".</param>
 /// <param name="OverridesOfficial">A custom/user mapping is shadowing an official title.</param>
 public sealed record EventTitleCatalogStatus(string TitleId, int Revision, string Source, string? LastError, bool OverridesOfficial = false);
 
 public static class EventCatalogSource
 {
-    public const string Bundled = "bundled", Catalog = "catalog", Custom = "custom";
+    public const string Catalog = "catalog", Custom = "custom";
 }
+
+/// <summary>A title's stat definitions (its Stats.json entry) and event template, from a verified catalog bundle.</summary>
+public sealed record CatalogStatData(JObject Stats, string Template);
 
 public enum CatalogRefreshOutcome { Throttled, Unchanged, Applied, Rejected, Unreachable }
-
-/// <summary>
-/// Precedence between catalog tiers for one title. Higher revision wins. Ties: catalog, then legacy release zip, then bundled.
-/// <para>Legacy sources (the exe's Events/ bundle and the release-zip cache) have no per-title revisions, so they
-/// carry the bundled-snapshot marker: the manifest revision of the snapshot embedded in this exe (0 without one).
-/// The bundled tier uses the snapshot's per-title revision when the snapshot has the title, and the marker for
-/// titles only in Events/. The release-zip cache gets the marker only when it came from a release newer than the
-/// installed exe; otherwise it gets -1, so a stale zip cache can never shadow data that shipped with this exe.</para>
-/// </summary>
-public static class CatalogPrecedence
-{
-    public enum Tier { None, Catalog, Legacy, Bundled }
-    public static Tier Choose(int? catalog, int? legacy, int? bundled)
-    {
-        var best = Tier.None; int rank = int.MinValue;
-        void Consider(int? revision, Tier tier) { if (revision is { } r && r > rank) { rank = r; best = tier; } }
-        // Evaluated in tie-break order: only a strictly higher revision displaces an earlier tier.
-        Consider(catalog, Tier.Catalog); Consider(legacy, Tier.Legacy); Consider(bundled, Tier.Bundled);
-        return best;
-    }
-}
 
 /// <remarks>
 /// Revision scale (shared with the catalog builder): the manifest revision is `git rev-list --count` of the catalog
 /// repository, and each title's revision is that same global count for the last change touching the title's folder.
-/// So a title revision is never above its manifest's revision, and a snapshot's manifest revision (the bundled
-/// marker) is directly comparable with any title revision. Manifests that break this are rejected.
+/// So a title revision is never above its manifest's revision. Manifests that break this are rejected.
 /// </remarks>
 /// <summary>
 /// Signed catalog published separately from app releases (Achievement-Labs/achievement-labs-catalog).
 /// The manifest is verified with an embedded ECDSA P-256 key; title bundles are verified by sha256 and size,
 /// validated one at a time, and cached so one bad title never blocks the rest.
+/// <para>This is the only source of official event data: nothing is embedded in the exe. Until the first refresh
+/// succeeds (or a verified cache from an earlier run loads) the app has no official event data.</para>
 /// </summary>
 public sealed class SignedEventCatalog
 {
@@ -62,13 +45,14 @@ public sealed class SignedEventCatalog
         + "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiIaqzqlQ/shFS/tYo29/IajITEX4\n"
         + "btn8NSaCx3tCVYWy1fkvBGWWqYIGKg5uouLJ93m5mFNYg8Nk7QfDDUoYEw==\n"
         + "-----END PUBLIC KEY-----";
-    // A key containing this marker is never trusted. The client falls back to the release zip.
+    // A key containing this marker is never trusted; refresh reports Unreachable and keeps existing data.
     public const string PlaceholderKeyPem = "-----BEGIN PUBLIC KEY-----\nPLACEHOLDER-CATALOG-SIGNING-KEY\n-----END PUBLIC KEY-----";
     public static bool IsPlaceholderKey(string pem) => pem.Contains("PLACEHOLDER", StringComparison.Ordinal);
 
-    // Removed: an accepted manifest later dropped the title. It stays disabled and outranks bundled/legacy data.
+    // Removed: an accepted manifest later dropped the title. It stays disabled.
     // FromManifest: revision of the signed manifest that vouches for this title's revision, sha256 and size.
-    internal sealed record Title(string Id, int Revision, string Sha256, string? FileName, bool Enabled, JObject Block, string Template, bool Removed = false, int FromManifest = 0);
+    // Stats: the bundle's optional "stats" object (the title's Stats.json entry), null when the catalog publishes none.
+    internal sealed record Title(string Id, int Revision, string Sha256, string? FileName, bool Enabled, JObject Block, string Template, bool Removed = false, int FromManifest = 0, JObject? Stats = null);
     private sealed record Failure(string Sha256, string Error);
     // Listed: every title id that appeared in an accepted manifest; ids later dropped become removed tombstones.
     private sealed record Snapshot(int ManifestRevision, string Commit, DateTime CheckedUtc, Dictionary<string, Title> Cached, Dictionary<string, Failure> Failures,
@@ -78,19 +62,14 @@ public sealed class SignedEventCatalog
     private readonly string publicKeyPem;
     private readonly string[] manifestUrls;
     private readonly HashSet<string> reserved;
-    private readonly Dictionary<string, Title> bundled = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim gate = new(1, 1);
     private Snapshot current = new(0, "", DateTime.MinValue, new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
 
-    /// <summary>Manifest revision of the snapshot embedded in this exe; the marker for revision-less legacy data.</summary>
-    public int BundledRevision { get; }
-    public bool HasBundledSnapshot { get; }
     public int AcceptedRevision => Volatile.Read(ref current).ManifestRevision;
     public string Status { get; private set; }
 
-    /// <param name="bundledSnapshot">Reads "manifest.json" and "titles/..." from the bundled snapshot; null when none is embedded.</param>
     /// <param name="publicKeyPem">Injectable for tests; defaults to <see cref="PublicKeyPem"/>.</param>
-    public SignedEventCatalog(string cacheDirectory, IEnumerable<string>? reservedTitleIds = null, Func<string, byte[]?>? bundledSnapshot = null,
+    public SignedEventCatalog(string cacheDirectory, IEnumerable<string>? reservedTitleIds = null,
         string? publicKeyPem = null, IEnumerable<string>? manifestUrls = null)
     {
         this.cacheDirectory = cacheDirectory;
@@ -98,31 +77,8 @@ public sealed class SignedEventCatalog
         this.manifestUrls = (manifestUrls ?? [ManifestUrl, MirrorManifestUrl]).Where(u => !string.IsNullOrWhiteSpace(u)).ToArray();
         reserved = (reservedTitleIds ?? []).ToHashSet(StringComparer.Ordinal);
         Status = "Signed catalog not checked yet.";
-        try { if (bundledSnapshot != null && LoadBundled(bundledSnapshot) is { } revision) { BundledRevision = revision; HasBundledSnapshot = true; } }
-        catch { bundled.Clear(); }
         try { LoadCache(); }
-        catch { Status = "Signed catalog cache could not be validated; bundled data retained."; }
-    }
-
-    private int? LoadBundled(Func<string, byte[]?> read)
-    {
-        // The snapshot is embedded in the (Authenticode-signed) exe, so its integrity rides on the exe. Title files
-        // are still checked against the manifest's sha256/size so a mismatched build input fails loudly in tests.
-        if (read("manifest.json") is not { } bytes) return null;
-        var manifest = Parse(Encoding.UTF8.GetString(bytes));
-        var revision = (int?)manifest["revision"] ?? throw new InvalidDataException("Snapshot revision missing.");
-        foreach (var (id, entry) in Entries(manifest).ToList())
-        {
-            if (reserved.Contains(id)) continue;
-            if (!entry.Enabled) { bundled[id] = Disabled(id, entry.Revision); continue; }
-            try
-            {
-                var file = read(entry.Path!) ?? throw new InvalidDataException("Snapshot title file missing.");
-                bundled[id] = ParseBundle(id, entry, file, revision);
-            }
-            catch (Exception e) when (IsDataError(e)) { }
-        }
-        return revision;
+        catch { Status = "Signed catalog cache could not be validated; waiting for the signed catalog."; }
     }
 
     private string StatePath => Path.Combine(cacheDirectory, "state.json");
@@ -135,7 +91,7 @@ public sealed class SignedEventCatalog
     /// Authority comes only from signed manifests kept in the cache (manifests/&lt;rev&gt;.json + .sig), re-verified here.
     /// The rollback floor is the newest verified manifest; each title's revision, sha256 and size come from a verified
     /// manifest. state.json is advisory only (check time, failure messages, ids seen in earlier manifests). If nothing
-    /// verifies, the cache is discarded: floor 0 and bundled data wins.
+    /// verifies, the cache is discarded: floor 0 and no official data until the next successful refresh.
     /// </summary>
     private void LoadCache()
     {
@@ -154,7 +110,7 @@ public sealed class SignedEventCatalog
                 }
                 catch (Exception e) when (IsDataError(e) || e is IOException or UnauthorizedAccessException) { }
             }
-        if (verified.Count == 0) { Status = "No verified signed catalog cached; bundled data in use."; return; }
+        if (verified.Count == 0) { Status = "No verified signed catalog cached yet; event data loads from the signed catalog."; return; }
         var floor = verified.Keys.Max(); var top = verified[floor];
         var state = new JObject();
         try { if (File.Exists(StatePath)) state = Parse(File.ReadAllText(StatePath)); } catch (Exception e) when (IsDataError(e) || e is IOException) { }
@@ -223,23 +179,19 @@ public sealed class SignedEventCatalog
         EventCatalogSchema.ValidateTitle(block);
         if ((bool?)block["Enabled"] == false) throw new InvalidDataException("Enabled title bundle carries a disabled block.");
         if (validate) UpstreamEventCatalogue.ValidateAsync(id, block, template, CancellationToken.None, officialCatalog: true).GetAwaiter().GetResult();
-        return new(id, entry.Revision, entry.Sha256, entry.Path![7..], true, block, template, FromManifest: fromManifest);
+        return new(id, entry.Revision, entry.Sha256, entry.Path![7..], true, block, template, FromManifest: fromManifest, Stats: bundle["stats"] as JObject);
     }
 
     internal Title? Cached(string id) => Volatile.Read(ref current).Cached.GetValueOrDefault(id);
-    internal Title? BundledTitle(string id) => bundled.GetValueOrDefault(id);
     public string? LastError(string id) => Volatile.Read(ref current).Failures.GetValueOrDefault(id)?.Error;
-    public string[] KnownTitleIds => Volatile.Read(ref current).Cached.Keys.Concat(bundled.Keys).Distinct().ToArray();
+    public string[] KnownTitleIds => Volatile.Read(ref current).Cached.Keys.ToArray();
     public string[] FailedTitleIds => Volatile.Read(ref current).Failures.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
-    /// <summary>Newest revision between the signed cache and the bundled snapshot; ties go to the cache (same content).</summary>
-    internal Title? Effective(string id)
-    {
-        var cache = Cached(id); var snap = BundledTitle(id);
-        if (cache is { Removed: true }) return cache;
-        return CatalogPrecedence.Choose(cache?.Revision, null, snap?.Revision) == CatalogPrecedence.Tier.Catalog ? cache : snap;
-    }
-    internal bool EffectiveIsCached(string id) => Effective(id) is { } t && ReferenceEquals(t, Cached(id));
+    /// <summary>The verified signed-catalog title (last good version on per-title failure), or null when unknown.</summary>
+    internal Title? Effective(string id) => Cached(id);
+    /// <summary>Stat definitions and template from the verified title bundle; null when the title is unknown, disabled or has no stats.</summary>
+    public CatalogStatData? StatData(string id) =>
+        Effective(id) is { Enabled: true, Removed: false, Stats: { } stats } t ? new((JObject)stats.DeepClone(), t.Template) : null;
 
     internal PublicCatalogClient.Title[] DiscoveryTitles() => KnownTitleIds.Select(Effective)
         .OfType<Title>().Where(t => t.Enabled && !t.Removed).Select(t =>
@@ -256,7 +208,7 @@ public sealed class SignedEventCatalog
         (title.Block["Achievements"] as JObject)?.Count ?? 0, PartiallySupported: (bool?)title.Block["PartiallySupported"] == true);
     public Dictionary<string, LibraryEventSupport> LibrarySupport() => KnownTitleIds.Select(id => (id, t: Effective(id)!))
         .ToDictionary(x => x.id, x => Support(x.t) with { CatalogRevision = x.t.Revision,
-            CatalogSource = EffectiveIsCached(x.id) ? EventCatalogSource.Catalog : EventCatalogSource.Bundled, CatalogError = LastError(x.id) });
+            CatalogSource = EventCatalogSource.Catalog, CatalogError = LastError(x.id) });
 
     internal static EventTitleMapping Mapping(Title title) => new(((JObject)title.Block["Achievements"]!).Properties().Select(p => p.Name).ToArray());
     internal static async Task<EventPayloads> PayloadsAsync(Title title, string achievementId, string xuid, CancellationToken ct)
@@ -324,8 +276,6 @@ public sealed class SignedEventCatalog
                 var old = previous.Cached.GetValueOrDefault(id);
                 if (!entry.Enabled) { cached[id] = Disabled(id, entry.Revision) with { FromManifest = revision }; continue; }
                 if (old is { Enabled: true } && old.Sha256 == entry.Sha256) { cached[id] = old; continue; }
-                // A bundled title at the same or newer revision wins anyway; no need to download it.
-                if (bundled.GetValueOrDefault(id) is { } snap && snap.Revision >= entry.Revision) { if (old is { Removed: false }) cached[id] = old; continue; }
                 if (!force && previous.Failures.GetValueOrDefault(id) is { } failed && failed.Sha256 == entry.Sha256 && !failed.Error.StartsWith("HTTP ", StringComparison.Ordinal))
                 { failures[id] = failed; if (old is { Removed: false }) cached[id] = old; continue; }
                 try
@@ -340,15 +290,14 @@ public sealed class SignedEventCatalog
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception e) when (IsDataError(e) || e is HttpRequestException or IOException or TaskCanceledException)
                 {
-                    // Per-title isolation: keep the previous good version (or let the bundled one win) and continue.
+                    // Per-title isolation: keep the previous good version and continue.
                     failures[id] = new(entry.Sha256, e is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : e is TaskCanceledException ? "HTTP timeout" : e.Message);
                     if (old is { Removed: false }) cached[id] = old;
                 }
             }
             // A title dropped after appearing in an accepted manifest counts as disabled (old official behaviour):
-            // it is kept as a removed tombstone so neither the bundled snapshot nor legacy data can revive it.
-            // Tombstones are computed against every id listed by any accepted manifest, cached or not, so a title that
-            // only ever came from the bundled snapshot cannot be revived after the catalog drops it.
+            // it is kept as a removed tombstone. Tombstones are computed against every id listed by any accepted manifest,
+            // cached or not, so a title that failed every download is still disabled after the catalog drops it.
             var inManifest = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
             var listed = new HashSet<string>(previous.Listed, StringComparer.Ordinal); listed.UnionWith(inManifest);
             foreach (var gone in listed.Where(id => !inManifest.Contains(id) && !reserved.Contains(id)))
@@ -375,7 +324,6 @@ public sealed class SignedEventCatalog
     private string StatusLine(Snapshot s, int? downloaded)
     {
         var line = $"Catalog revision {s.ManifestRevision}";
-        if (HasBundledSnapshot) line += $" (bundled {BundledRevision})";
         line += $" · {s.Cached.Count(t => t.Value.Enabled):N0} cached titles";
         if (downloaded is { } d) line += $" · {d:N0} downloaded";
         if (s.Failures.Count > 0) line += $" · {s.Failures.Count:N0} title failures: " + string.Join(", ", s.Failures.Keys.OrderBy(x => x, StringComparer.Ordinal).Take(5)) + (s.Failures.Count > 5 ? ", …" : "");
@@ -457,22 +405,5 @@ public sealed class SignedEventCatalog
             buffer.Write(chunk, 0, count);
         }
         return buffer.ToArray();
-    }
-}
-
-/// <summary>Reads the catalog snapshot that release builds embed with -p:LabsCatalogSnapshot=&lt;dist folder&gt;.</summary>
-public static class BundledCatalogSnapshot
-{
-    private const string Prefix = "AchievementLabs.CatalogSnapshot/";
-    private static readonly Lazy<Dictionary<string, string>> Names = new(() => typeof(BundledCatalogSnapshot).Assembly.GetManifestResourceNames()
-        .Where(n => n.Replace('\\', '/').StartsWith(Prefix, StringComparison.Ordinal))
-        .ToDictionary(n => n.Replace('\\', '/')[Prefix.Length..], n => n, StringComparer.Ordinal));
-    public static bool Present => Names.Value.ContainsKey("manifest.json");
-    public static byte[]? Read(string path)
-    {
-        if (!Names.Value.TryGetValue(path, out var name)) return null;
-        using var stream = typeof(BundledCatalogSnapshot).Assembly.GetManifestResourceStream(name);
-        if (stream == null) return null;
-        using var output = new MemoryStream(); stream.CopyTo(output); return output.ToArray();
     }
 }

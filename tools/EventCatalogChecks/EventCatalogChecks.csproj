@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/AchievementLabs.Core/AchievementLabs.Core.csproj" />
     <Compile Include="../../tests/AchievementLabs.Enhancements.Tests/UpstreamEventCatalogueTests.cs" Link="UpstreamEventCatalogueTests.cs" />
+    <Compile Include="../../tests/AchievementLabs.Enhancements.Tests/RepoPaths.cs" Link="RepoPaths.cs" />
   </ItemGroup>
 </Project>

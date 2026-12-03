@@ -14,7 +14,6 @@ on:
       - 'tools/test_event_catalog.py'
       - 'tools/EventCatalogChecks/**'
       - 'tools/xbox360/package-checks/**'
-      - 'tools/CompressEvents/**'
       - 'tools/UpdaterChecks/**'
       - 'src/AchievementLabs.Desktop/**'
       - 'tests/AchievementLabs.Enhancements.Tests/ReleaseUiChecks.cs'
@@ -62,10 +61,9 @@ jobs:
       - run: dotnet run --project tools/EventCatalogChecks -p:NuGetAudit=false -- --idarb-mappings Events
       - run: dotnet run --project tools/EventCatalogChecks -p:NuGetAudit=false -- --idarb-mappings src/AchievementLabs.App/Events
       - run: dotnet run --project tools/xbox360/package-checks -p:NuGetAudit=false
-      - run: dotnet run --project tools/CompressEvents -p:NuGetAudit=false -- --self-test
-      - run: dotnet run --project tools/EventCatalogChecks -c Release -p:NuGetAudit=false -- --render-bundled
-      - run: dotnet run --project tools/EventCatalogChecks -c Release -p:NuGetAudit=false -- --official-release Events
-      - run: dotnet run --project tools/CompressEvents -c Release -p:NuGetAudit=false -- --verify src/AchievementLabs.Core/bin/Release/net9.0-windows/AchievementLabs.Core.dll src/AchievementLabs.App/Events
+      - run: dotnet run --project tools/EventCatalogChecks -c Release -p:NuGetAudit=false -- --render src/AchievementLabs.App/Events
+      # The desktop app reads event data only from the signed catalog: no events bundle or catalog snapshot may be embedded.
+      - run: dotnet run --project tools/EventCatalogChecks -c Release -p:NuGetAudit=false -- --no-embedded-events src/AchievementLabs.Core/bin/Release/net9.0-windows/AchievementLabs.Core.dll
       - run: dotnet run --project tests/AchievementLabs.Enhancements.Tests -c Release -p:NuGetAudit=false -- --bundled-stats
       - run: dotnet run --project tests/AchievementLabs.Enhancements.Tests -c Release -p:NuGetAudit=false -- --split-stats
       - run: dotnet run --project tests/AchievementLabs.Enhancements.Tests -c Release -p:NuGetAudit=false -- --event-stats-catalog Events artifacts/event-stats-report.json

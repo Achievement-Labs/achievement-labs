@@ -14,15 +14,16 @@ public static class LocalCatalogueIntegrationTests
     public static void Run()
     {
         CheckUnapprovedMappings(); WindowPlacementTests.Run(); UpstreamEventCatalogueTests.Run(); SignedEventCatalogTests.Run();
-        using var client = new EventCatalogClient(true);
+        // The repository's author-maintained catalog, read from disk: nothing is embedded in the app.
+        using var client = new EventCatalogClient(true, () => RepoPaths.AppEvents);
         foreach (var id in new[] { "1079518187", "1147540192", "1327376519", "136671143", "767263759" })
-            Assert(client.BundledTitleIds.Contains(id), "Author-only local title retained: " + id);
-        Assert(!client.BundledTitleIds.Contains("345903534"), "Legacy Minecraft is routed to the original service.");
+            Assert(client.LocalTitleIds.Contains(id), "Author-only local title retained: " + id);
+        Assert(!client.LocalTitleIds.Contains("345903534"), "Legacy Minecraft is routed to the original service.");
         var ghosts = client.GetTitleAsync("572802557", default).GetAwaiter().GetResult();
         Assert(ghosts.AchievementIds.Length == 91 && !ghosts.AchievementIds.Contains("51") && ghosts.AchievementIds.Contains("92"), "All corrected Ghosts Xbox IDs retained.");
         DishonoredMappingTests.Run(client);
         int count=0, bodies=0;
-        foreach (var title in client.BundledTitleIds)
+        foreach (var title in client.LocalTitleIds)
         {
             var mapping=client.GetTitleAsync(title,default).GetAwaiter().GetResult();
             foreach(var id in mapping.AchievementIds)
@@ -36,6 +37,6 @@ public static class LocalCatalogueIntegrationTests
                 count++;
             }
         }
-        Console.WriteLine($"PASS: author-maintained catalogue, {client.BundledTitleIds.Length} local routes, {count} usable recipes, {bodies} strict JSON payloads. No live requests.");
+        Console.WriteLine($"PASS: author-maintained catalogue, {client.LocalTitleIds.Length} local routes, {count} usable recipes, {bodies} strict JSON payloads. No live requests.");
     }
 }

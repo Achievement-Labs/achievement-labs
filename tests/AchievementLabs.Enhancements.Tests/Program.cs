@@ -22,7 +22,7 @@ static class Test
   if(args.Contains("--win8-queue")){AppBuilder.Configure<Application>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();Windows8QueueTests.Run();return;}
   if(args.Contains("--win8-reference")){Windows8ReferenceTests.Run();return;}
   if(args.Contains("--title-status")){TitleStatusTests.Run();return;}
-  if(args.Contains("--signed-catalog")){SignedEventCatalogTests.Run();return;}
+  if(args.Contains("--signed-catalog")){NoEmbeddedEventDataTests.Run();SignedEventCatalogTests.Run();UpstreamEventCatalogueTests.Run();return;}
   if(args.Contains("--startup-mode"))
   {
    var configure=typeof(AchievementLabs.Desktop.MainWindow).Assembly.GetType("AchievementLabs.Desktop.Program")!.GetMethod("ConfigureStartup",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!;
@@ -40,10 +40,10 @@ static class Test
   if(args.Contains("--force-english")){ForceEnglishTests.RunAsync().GetAwaiter().GetResult();return;}
   if(args.Contains("--split-stats")){SplitStatsCatalogChecks.RunAsync().GetAwaiter().GetResult();return;}
   // The default (verify -Full) run includes the catalog suites: the signed catalog and the --port integration path.
-  if(args.Length==0){SignedEventCatalogTests.Run();PortTests.Run();}
+  if(args.Length==0){NoEmbeddedEventDataTests.Run();SignedEventCatalogTests.Run();UpstreamEventCatalogueTests.Run();CatalogStatsChecks.RunAsync().GetAwaiter().GetResult();PortTests.Run();}
   if(args.Length==3 && args[0]=="--event-stats-catalog"){EventStatsCatalogChecks.RunAsync(args[1],args[2]).GetAwaiter().GetResult();return;}
   if(args.Length==2 && args[0]=="--release-ui"){ReleaseUiChecks.Run(args[1]);return;}
-  if(args.Contains("--bundled-stats")){BundledStatsChecks.RunAsync().GetAwaiter().GetResult();return;}
+  if(args.Contains("--bundled-stats")){BundledStatsChecks.RunAsync().GetAwaiter().GetResult();CatalogStatsChecks.RunAsync().GetAwaiter().GetResult();return;}
   if(args.Contains("--event-verification")){AppBuilder.Configure<Application>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();EventVerificationTests.Run();return;}
   if(args.Length==4 && args[0]=="--verify-mobile360"){Mobile360Checks.Run(args[1],args[2],args[3]);return;}
   if(args.Length==2 && args[0]=="--description-layout"){AchievementDescriptionLayoutChecks.Run(args[1]);return;}
@@ -127,9 +127,9 @@ static class Test
        queue.IsRunning=false;stateField.SetValue(queue,oldState);
    }
 
-   using (var routeClient = new AchievementLabs.Core.EventCatalogClient(true)) {
-       Assert(!routeClient.BundledTitleIds.Contains("345903534"),"Legacy Minecraft uses upstream route rather than Bedrock bundled data");
-       Assert(routeClient.BundledTitleIds.Contains("1828326430"),"Other Minecraft editions retain bundled route");
+   using (var routeClient = new AchievementLabs.Core.EventCatalogClient(true, () => RepoPaths.AppEvents)) {
+       Assert(!routeClient.LocalTitleIds.Contains("345903534"),"Legacy Minecraft uses upstream route rather than Bedrock bundled data");
+       Assert(routeClient.LocalTitleIds.Contains("1828326430"),"Other Minecraft editions retain bundled route");
    }
    {
        var transfer = AchievementLabs.Core.MobileTransfer.Create("XBL3.0 x=123;synthetic","42","synthetic-event",null);

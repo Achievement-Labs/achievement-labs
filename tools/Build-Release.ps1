@@ -4,10 +4,6 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [switch]$RefreshCatalog,
     [switch]$UpdateTest,
-    [string]$EventsSource = (Join-Path $PSScriptRoot '../src/AchievementLabs.App/Events'),
-    # Optional local dist folder from Achievement-Labs/achievement-labs-catalog (manifest.json + titles/).
-    # When set, the exe bundles that signed-catalog snapshot pinned to its manifest revision. Events/ bundling is unchanged.
-    [string]$CatalogDist = '',
     [ValidateRange(0,65534)][int]$BuildRevision = 0,
     [string]$BuildRoot = '',
     [string]$PackagesDirectory = '',
@@ -35,42 +31,8 @@ if ($RefreshCatalog) { & (Join-Path $PSScriptRoot 'Build-SiteGameData.ps1') }
 if (-not (Test-Path -LiteralPath (Join-Path $taskRoot 'site/assets/games.json'))) {
     throw 'Public catalog metadata is missing. Prepare it before building or use -RefreshCatalog.'
 }
-# The release exe must carry the full event catalog: v1.3.0 shipped without it and every event title broke
-# for users without a local Events folder. Fail before and after publishing if the catalog is missing.
-$taskEventsSource = [System.IO.Path]::GetFullPath($EventsSource)
-$taskEventsIndex = Join-Path $taskEventsSource 'index.json'
-if (-not (Test-Path -LiteralPath $taskEventsIndex)) { throw "Bundled event catalog is missing: $taskEventsIndex" }
-$taskEventIds = @((Get-Content -LiteralPath $taskEventsIndex -Raw | ConvertFrom-Json).SupportedTitleIDs)
-if ($taskEventIds.Count -lt 1) { throw 'Bundled event catalog lists no supported titles.' }
-foreach ($taskEventId in $taskEventIds) {
-    foreach ($taskEventFile in @("$taskEventId/Data.json", "$taskEventId/$taskEventId.json")) {
-        if (-not (Test-Path -LiteralPath (Join-Path $taskEventsSource $taskEventFile))) { throw "Bundled event file is missing: $taskEventFile" }
-    }
-}
-$taskCatalogOptions = @()
-if (-not [string]::IsNullOrWhiteSpace($CatalogDist)) {
-    $taskCatalogDist = [System.IO.Path]::GetFullPath($CatalogDist)
-    # Accept either the published v1 folder itself or a dist root containing v1/.
-    if (-not (Test-Path -LiteralPath (Join-Path $taskCatalogDist 'manifest.json')) -and (Test-Path -LiteralPath (Join-Path $taskCatalogDist 'v1/manifest.json'))) { $taskCatalogDist = Join-Path $taskCatalogDist 'v1' }
-    $taskCatalogManifest = Join-Path $taskCatalogDist 'manifest.json'
-    if (-not (Test-Path -LiteralPath $taskCatalogManifest)) { throw "Catalog snapshot manifest is missing: $taskCatalogManifest" }
-    $taskCatalog = Get-Content -LiteralPath $taskCatalogManifest -Raw | ConvertFrom-Json
-    if ($taskCatalog.schema -ne 1 -or $null -eq $taskCatalog.revision) { throw 'Catalog snapshot manifest has an unsupported schema or no revision.' }
-    foreach ($taskCatalogTitle in $taskCatalog.titles.PSObject.Properties) {
-        $taskEntry = $taskCatalogTitle.Value
-        if ($taskCatalogTitle.Name -notmatch '^[0-9]{1,10}$') { throw "Catalog snapshot has an invalid title id: $($taskCatalogTitle.Name)" }
-        if ([int64]$taskEntry.revision -gt [int64]$taskCatalog.revision) { throw "Catalog snapshot title $($taskCatalogTitle.Name) has a revision above the manifest revision." }
-        if (-not $taskEntry.enabled) { continue }
-        # Only titles/<id>.<12 hex>.json is allowed: no traversal, absolute paths or other folders.
-        if ([string]$taskEntry.path -cnotmatch ('^titles/' + $taskCatalogTitle.Name + '\.[0-9a-f]{12}\.json$')) { throw "Catalog snapshot title path is not allowed: $($taskEntry.path)" }
-        $taskTitleFile = Join-Path $taskCatalogDist $taskEntry.path
-        if (-not (Test-Path -LiteralPath $taskTitleFile)) { throw "Catalog snapshot title is missing: $($taskEntry.path)" }
-        $taskTitleHash = (Get-FileHash -LiteralPath $taskTitleFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($taskTitleHash -ne $taskEntry.sha256 -or (Get-Item -LiteralPath $taskTitleFile).Length -ne $taskEntry.size) { throw "Catalog snapshot title does not match its manifest: $($taskEntry.path)" }
-    }
-    $taskCatalogOptions = @("-p:LabsCatalogSnapshot=$taskCatalogDist")
-    Write-Output "Bundling catalog snapshot revision $($taskCatalog.revision)."
-}
+# Event data is not packaged: the exe reads only the signed catalog (achievement-labs-catalog) and user-imported
+# packs. After publishing, the compiled assemblies are checked for any embedded events bundle or catalog snapshot.
 $taskSigningOptions = @()
 if (-not [string]::IsNullOrWhiteSpace($Xbox360SigningFile)) {
     if (-not (Test-Path -LiteralPath $Xbox360SigningFile)) { throw 'The Xbox 360 signing file was not found.' }
@@ -103,15 +65,17 @@ New-Item -ItemType Directory -Path (Split-Path -Parent $taskActivationOutput) -F
 & $taskFrameworkCompiler /nologo /target:library /optimize+ "/out:$taskActivationOutput" $taskActivationSource
 if ($LASTEXITCODE -ne 0) { throw 'Windows 8 activation helper compilation failed.' }
 
-& dotnet publish (Join-Path $taskRoot 'src/AchievementLabs.Desktop') -c Release -m:1 -nr:false -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false -p:LabsSingleFile=true "-p:LabsHelperDirectory=$taskHelpers" "-p:LabsEventsSource=$taskEventsSource" "-p:Version=$Version" "-p:AssemblyVersion=$Version.$BuildRevision" "-p:FileVersion=$Version.$BuildRevision" "-p:InformationalVersion=$Version" -p:UsedAvaloniaProducts= -p:NuGetAudit=false @taskBuildOptions @taskSigningOptions @taskCatalogOptions -o $taskOutput -v:q
+& dotnet publish (Join-Path $taskRoot 'src/AchievementLabs.Desktop') -c Release -m:1 -nr:false -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false -p:LabsSingleFile=true "-p:LabsHelperDirectory=$taskHelpers" "-p:Version=$Version" "-p:AssemblyVersion=$Version.$BuildRevision" "-p:FileVersion=$Version.$BuildRevision" "-p:InformationalVersion=$Version" -p:UsedAvaloniaProducts= -p:NuGetAudit=false @taskBuildOptions @taskSigningOptions -o $taskOutput -v:q
 if ($LASTEXITCODE -ne 0) { throw 'Release publish failed.' }
 $taskCoreSearch = if ([string]::IsNullOrWhiteSpace($BuildRoot)) { Join-Path $taskRoot 'src/AchievementLabs.Core/obj/Release' } else { Join-Path $taskWork 'build/obj' }
 $taskCore = Get-ChildItem -LiteralPath $taskCoreSearch -Recurse -Filter AchievementLabs.Core.dll | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-if ($null -eq $taskCore) { throw 'Could not find the compiled AchievementLabs.Core.dll to verify bundled events.' }
-# Inspect the compiled resource without executing the app, and verify every packed file against the selected source.
-& dotnet run --project (Join-Path $PSScriptRoot 'CompressEvents/CompressEvents.csproj') --configuration Release --no-launch-profile --property:NuGetAudit=false -- --verify $taskCore.FullName $taskEventsSource
-if ($LASTEXITCODE -ne 0) { throw 'Release build contains a missing, corrupt or stale embedded event bundle.' }
-Write-Output "Verified $($taskEventIds.Count) bundled event titles."
+if ($null -eq $taskCore) { throw 'Could not find the compiled AchievementLabs.Core.dll to check for embedded event data.' }
+$taskDesktopSearch = if ([string]::IsNullOrWhiteSpace($BuildRoot)) { Join-Path $taskRoot 'src/AchievementLabs.Desktop/obj/Release' } else { Join-Path $taskWork 'build/obj' }
+$taskDesktop = Get-ChildItem -LiteralPath $taskDesktopSearch -Recurse -Filter AchievementLabs.dll | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+$taskInspect = @($taskCore.FullName) + @($taskDesktop | Where-Object { $_ } | ForEach-Object FullName)
+# Read manifest resources from metadata without executing the app: no events bundle or catalog snapshot may ship.
+& dotnet run --project (Join-Path $PSScriptRoot 'EventCatalogChecks/EventCatalogChecks.csproj') --configuration Release --no-launch-profile --property:NuGetAudit=false -- --no-embedded-events @taskInspect
+if ($LASTEXITCODE -ne 0) { throw 'Release build embeds event data (AchievementLabs.LocalEvents.zip or a catalog snapshot).' }
 
 $taskFiles = @(Get-ChildItem -LiteralPath $taskOutput -Recurse -File)
 if ($taskFiles.Count -ne 1 -or $taskFiles[0].Name -ne 'AchievementLabs.exe') { throw 'Release must contain exactly one AchievementLabs.exe.' }

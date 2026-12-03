@@ -24,12 +24,12 @@ internal sealed class UpdateTestTransport : HttpMessageHandler
         if (uri == "https://api.github.com/repos/Achievement-Labs/achievement-labs/releases?per_page=100") relative = "releases.json";
         else
         {
-            var match = Regex.Match(uri, @"^https://github\.com/Achievement-Labs/achievement-labs/releases/download/(v[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)/(update\.json|AchievementLabs\.exe|Events-Indexed\.zip)$");
+            var match = Regex.Match(uri, @"^https://github\.com/Achievement-Labs/achievement-labs/releases/download/(v[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)/(update\.json|AchievementLabs\.exe)$");
             if (!match.Success) return Reply(HttpStatusCode.Forbidden, "The private update build cannot use another feed.");
             relative = Path.Combine(match.Groups[1].Value, match.Groups[2].Value);
         }
         var path = Path.Combine(root, stage, relative);
-        if (!File.Exists(path) && relative != "releases.json" && !relative.EndsWith("Events-Indexed.zip"))
+        if (!File.Exists(path) && relative != "releases.json")
             path = Path.Combine(root, "assets", relative);
         if (!File.Exists(path)) return Reply(HttpStatusCode.NotFound, "Test fixture is missing.");
         var content = new StreamContent(File.OpenRead(path));

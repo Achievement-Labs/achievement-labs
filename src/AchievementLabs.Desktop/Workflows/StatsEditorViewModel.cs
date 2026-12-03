@@ -88,10 +88,15 @@ namespace AchievementLabs.Desktop.Workflows
             : HasEditableEventData ? "Event" : "Unknown";
         private string? ReadStatTemplate()
         {
+            // A local Events folder template wins where one exists; otherwise the verified signed catalog bundle's template.
             var path = AchievementLabs.Core.EventCatalogFileLocator.Find(account.EventsDirectory, TitleId, TitleId + ".json");
-            if (path != null) return File.ReadAllText(path);
-            var indexed = AchievementLabs.Core.BundledEventFiles.Contains("index.json");
-            return AchievementLabs.Core.BundledEventFiles.Read(indexed ? TitleId + "/" + TitleId + ".json" : TitleId + ".json");
+            return path != null ? File.ReadAllText(path) : CatalogStatData()?.Template;
+        }
+        public const string NoCatalogStatsMessage = "No stat definitions in the catalog for this title.";
+        private AchievementLabs.Core.CatalogStatData? CatalogStatData()
+        {
+            try { return account.CatalogStats?.Invoke(TitleId); }
+            catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or Newtonsoft.Json.JsonException) { return null; }
         }
         public void RefreshSupport()
         {
@@ -103,6 +108,7 @@ namespace AchievementLabs.Desktop.Workflows
                 StatModeLabel = "Stats type: " + (mode == "Event" ? "Event-based" : mode == "Title" ? "Title-based" : "Unknown");
                 StatSupportLabel = mode == "Title" ? "Supported · title-based stats (available writable stats are checked when loaded)."
                     : mode == "Event" && HasEditableEventData && (_eventsDataForTitle?["StatTemplate"] != null || ReadStatTemplate() != null) ? "Supported · mapped event stats in Stats.json."
+                    : _eventsDataForTitle == null && mode != "Title" ? NoCatalogStatsMessage
                     : mode == "Event" ? "Not Supported · Stats.json needs event-stat recipes and a standalone title template."
                     : "Not Supported · no known stat mode or mapped event-stat recipes.";
             }
@@ -705,14 +711,19 @@ namespace AchievementLabs.Desktop.Workflows
             {
                 var dataPath = AchievementLabs.Core.EventCatalogFileLocator.Find(account.EventsDirectory, TitleId, "Stats.json");
                 var file = dataPath == null ? null : new FileInfo(dataPath);
-                var version = file != null ? (file.FullName, file.LastWriteTimeUtc, file.Length) : ("bundled", DateTime.MinValue, 0L);
+                var version = file != null ? (file.FullName, file.LastWriteTimeUtc, file.Length) : ("none", DateTime.MinValue, 0L);
                 if (_cachedStatsVersion != version)
                 {
-                    var json = dataPath != null ? File.ReadAllText(dataPath) : AchievementLabs.Core.BundledEventFiles.Read("Stats.json");
+                    var json = dataPath != null ? File.ReadAllText(dataPath) : null;
                     _cachedStats = json == null ? null : JObject.Parse(json);
                     _cachedStatsVersion = version;
                 }
+                // A local Events folder entry wins where one exists (user edits are saved there); otherwise the title's
+                // stat definitions come from the verified signed catalog bundle. Nothing is embedded in the app.
                 _eventsDataForTitle = _cachedStats?[TitleId]?.DeepClone() as JObject;
+                if (_eventsDataForTitle == null && _cachedStats?[TitleId] == null)
+                    _eventsDataForTitle = CatalogStatData()?.Stats;
+                if (_eventsDataForTitle == null) EventDataInfo = NoCatalogStatsMessage;
 
                 if (_eventsDataForTitle != null && _eventsDataForTitle["Enabled"]?.Value<bool>() != false)
                 {
