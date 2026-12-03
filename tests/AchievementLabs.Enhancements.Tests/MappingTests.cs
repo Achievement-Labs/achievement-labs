@@ -64,7 +64,7 @@ public static class MappingTests
   handler.Catalog=new[]{"1","2","92"};blocked=false;
   try{Load();}catch(InvalidOperationException){blocked=true;}
   Assert(blocked,"Unexpected Ghosts catalog rejected");blocked=false;
-  try{Payload(title,"92");}catch(TargetInvocationException ex) when(ex.InnerException is InvalidOperationException){blocked=true;}
+  try{Payload(title,"92");}catch(InvalidOperationException){blocked=true;}
   Assert(blocked,"Unknown catalog cannot retain an old translation");
   Console.WriteLine("PASS: actual patched catalog client, all 91 exported IDs, all 41 DLC translations, Hat Trick eligibility, upstream correction, unknown catalog rejection and unrelated titles. All HTTP requests intercepted locally; no unlock requests sent.");
  }
