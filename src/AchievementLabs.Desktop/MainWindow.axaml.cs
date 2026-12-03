@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private PixelPoint? normalPosition;
     private bool windowPreferencesLoaded;
     private static readonly string windowSizePath = AchievementLabs.Core.AchievementLabsPaths.LocalFile("window-size.json");
+    private readonly DispatcherTimer eventCatalogueTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly DispatcherTimer dlcCatalogueTimer = new() { Interval = TimeSpan.FromHours(1) };
     private readonly DispatcherTimer xboxPresenceTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer tokenMaintenanceTimer = new() { Interval = AchievementLabs.Core.XboxTokenMaintenancePolicy.CheckInterval };
@@ -83,9 +84,10 @@ public partial class MainWindow : Window
             catch { /* A missing/corrupt settings file must not prevent opening the window. */ }
             WindowState = maximize ? WindowState.Maximized : WindowState.Normal;
         }
-        dlcCatalogueTimer.Tick += async (_, _) => { await model.RefreshDlcCatalogueAsync(false); await model.RefreshEventCatalogueAsync(false); };
+        eventCatalogueTimer.Tick += async (_, _) => await model.RefreshEventCatalogueAsync(false);
+        dlcCatalogueTimer.Tick += async (_, _) => { await model.RefreshDlcCatalogueAsync(false); };
         tokenMaintenanceTimer.Tick += async (_, _) => await model.MaintainTokensAsync();
-        if (!offlineChecks && !Environment.GetCommandLineArgs().Contains("--smoke-test")) { xboxPresenceTimer.Start(); dlcCatalogueTimer.Start(); tokenMaintenanceTimer.Start(); }
+        if (!offlineChecks && !Environment.GetCommandLineArgs().Contains("--smoke-test")) { xboxPresenceTimer.Start(); dlcCatalogueTimer.Start(); eventCatalogueTimer.Start(); tokenMaintenanceTimer.Start(); }
         SizeChanged += (_, _) => {
             if (windowPreferencesLoaded && WindowState == WindowState.Normal) { normalWidth = Width; normalHeight = Height; }
         };
@@ -98,7 +100,7 @@ public partial class MainWindow : Window
                 File.WriteAllText(windowSizePath, System.Text.Json.JsonSerializer.Serialize(new AchievementLabs.Core.WindowPlacement(normalWidth, normalHeight, normalPosition?.X, normalPosition?.Y)));
             } catch { /* Closing must still succeed if the settings folder is unavailable. */ }
         };
-        Closed += (_, _) => { tokenMaintenanceTimer.Stop(); xboxPresenceTimer.Stop(); dlcCatalogueTimer.Stop(); model.Dispose(); };
+        Closed += (_, _) => { tokenMaintenanceTimer.Stop(); xboxPresenceTimer.Stop(); dlcCatalogueTimer.Stop(); eventCatalogueTimer.Stop(); model.Dispose(); };
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(model.MintAccent)) ApplyAccent();

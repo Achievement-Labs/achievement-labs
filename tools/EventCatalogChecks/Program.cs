@@ -84,21 +84,25 @@ try
         catch (InvalidOperationException) { fixtureBlocked = true; }
         Check(fixtureBlocked, "Catalog update fixture cannot submit telemetry");
 #endif
-        var support = official.GetLibrarySupport();
-        var status = await official.GetCatalogAsync(default);
+        Check(!official.GetLibrarySupport().ContainsKey("7"), "Local fixture cannot add an official title.");
+    }
+    using (var embedded = new EventCatalogClient(true))
+    {
+        var support = embedded.GetLibrarySupport();
+        var status = await embedded.GetCatalogAsync(default);
         foreach (var id in new[] { "1041486048", "1144039928", "219630713" })
         {
             Check(support[id].Available && support[id].FullySupported && status.TitleIds.Contains(id), "Confirmed title is supported consistently: " + id);
             Check(LibrarySupportBadge.Resolve(false, true, true, support[id].Available, support[id].FullySupported,
                 support[id].Mapped, 700, support[id].PartiallySupported).Kind == "supported", "Counts cannot downgrade confirmed title: " + id);
-            Check((await official.GetTitleAsync(id, default)).AchievementIds.Length > 0, "External folder cannot hide official title: " + id);
+            Check((await embedded.GetTitleAsync(id, default)).AchievementIds.Length > 0, "Embedded mapping available: " + id);
         }
         foreach (var entry in support)
         {
             Check(status.TitleIds.Contains(entry.Key) == (entry.Value.Available && entry.Value.FullySupported), "Access and badge status agree: " + entry.Key);
             Check((status.PartialTitleIds ?? []).Contains(entry.Key) == (entry.Value.Available && entry.Value.PartiallySupported && !entry.Value.FullySupported), "Partial classification agrees: " + entry.Key);
         }
-        Console.WriteLine($"PASS: {support.Count} official title labels match access lists; local override ignored; all three confirmed titles accessible.");
+        Console.WriteLine($"PASS: {support.Count} embedded title labels match access lists; all three confirmed titles accessible.");
     }
     UpstreamEventCatalogueTests.Run();
     await PreviewFeatureChecks.RunAsync();

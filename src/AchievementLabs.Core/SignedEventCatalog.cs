@@ -241,6 +241,17 @@ public sealed class SignedEventCatalog
     }
     internal bool EffectiveIsCached(string id) => Effective(id) is { } t && ReferenceEquals(t, Cached(id));
 
+    internal PublicCatalogClient.Title[] DiscoveryTitles() => KnownTitleIds.Select(Effective)
+        .OfType<Title>().Where(t => t.Enabled && !t.Removed).Select(t =>
+        {
+            var support = Support(t);
+            var metadata = XboxTitleCatalog.Find(t.Id);
+            return new PublicCatalogClient.Title(t.Id, (string?)t.Block["TitleName"] ?? metadata?.Name ?? t.Id, [],
+                metadata?.Platforms ?? [], support.FullySupported ? "Supported" : support.PartiallySupported ? "PartiallySupported" : "Testing",
+                true, support.Mapped, metadata?.TotalAchievements)
+                { AchievementsType = metadata?.AchievementsType, StatsType = metadata?.StatsType };
+        }).OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.TitleId).ToArray();
+
     internal static LibraryEventSupport Support(Title title) => new(title.Enabled, (bool?)title.Block["FullySupported"] == true,
         (title.Block["Achievements"] as JObject)?.Count ?? 0, PartiallySupported: (bool?)title.Block["PartiallySupported"] == true);
     public Dictionary<string, LibraryEventSupport> LibrarySupport() => KnownTitleIds.Select(id => (id, t: Effective(id)!))
@@ -268,7 +279,7 @@ public sealed class SignedEventCatalog
         try
         {
             var previous = Volatile.Read(ref current);
-            if (!force && !startup && DateTime.UtcNow - previous.CheckedUtc < TimeSpan.FromHours(1)) return CatalogRefreshOutcome.Throttled;
+            if (!force && !startup && DateTime.UtcNow - previous.CheckedUtc < TimeSpan.FromSeconds(55)) return CatalogRefreshOutcome.Throttled;
             byte[]? manifestBytes = null; string? signature = null; string? baseUrl = null; string unreachable = "no catalog URL configured";
             foreach (var url in manifestUrls)
             {
@@ -279,7 +290,7 @@ public sealed class SignedEventCatalog
                     baseUrl = url[..(url.LastIndexOf('/') + 1)]; break;
                 }
                 catch (Exception e) when (e is HttpRequestException or InvalidDataException || e is TaskCanceledException && !ct.IsCancellationRequested)
-                { manifestBytes = null; unreachable = e is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : e.Message; }
+                { manifestBytes = null; unreachable = e is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : e is TaskCanceledException ? "HTTP timeout" : e.Message; }
             }
             if (manifestBytes == null || signature == null || baseUrl == null)
             { Status = $"Signed catalog unreachable ({unreachable}); existing data retained."; return CatalogRefreshOutcome.Unreachable; }
@@ -294,6 +305,13 @@ public sealed class SignedEventCatalog
             { Status = $"Signed catalog rejected: revision {revision} is older than accepted revision {previous.ManifestRevision}. Existing data retained."; return CatalogRefreshOutcome.Rejected; }
             if (revision == previous.ManifestRevision && previous.ManifestBytes is { } accepted && !accepted.AsSpan().SequenceEqual(manifestBytes))
             { Status = $"Signed catalog rejected: revision {revision} was republished with different content. Existing data retained."; return CatalogRefreshOutcome.Rejected; }
+            if (previous.Failures.Count == 0 && previous.ManifestBytes is { } prior && prior.AsSpan().SequenceEqual(manifestBytes))
+            {
+                var checkedSnapshot = previous with { CheckedUtc = DateTime.UtcNow };
+                Volatile.Write(ref current, checkedSnapshot);
+                Status = StatusLine(checkedSnapshot, 0);
+                return CatalogRefreshOutcome.Unchanged;
+            }
             var entries = Entries(manifest).ToList();
 
             var cached = new Dictionary<string, Title>(StringComparer.Ordinal);
@@ -308,7 +326,7 @@ public sealed class SignedEventCatalog
                 if (old is { Enabled: true } && old.Sha256 == entry.Sha256) { cached[id] = old; continue; }
                 // A bundled title at the same or newer revision wins anyway; no need to download it.
                 if (bundled.GetValueOrDefault(id) is { } snap && snap.Revision >= entry.Revision) { if (old is { Removed: false }) cached[id] = old; continue; }
-                if (!force && previous.Failures.GetValueOrDefault(id) is { } failed && failed.Sha256 == entry.Sha256)
+                if (!force && previous.Failures.GetValueOrDefault(id) is { } failed && failed.Sha256 == entry.Sha256 && !failed.Error.StartsWith("HTTP ", StringComparison.Ordinal))
                 { failures[id] = failed; if (old is { Removed: false }) cached[id] = old; continue; }
                 try
                 {
@@ -323,7 +341,7 @@ public sealed class SignedEventCatalog
                 catch (Exception e) when (IsDataError(e) || e is HttpRequestException or IOException or TaskCanceledException)
                 {
                     // Per-title isolation: keep the previous good version (or let the bundled one win) and continue.
-                    failures[id] = new(entry.Sha256, e is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : e.Message);
+                    failures[id] = new(entry.Sha256, e is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : e is TaskCanceledException ? "HTTP timeout" : e.Message);
                     if (old is { Removed: false }) cached[id] = old;
                 }
             }

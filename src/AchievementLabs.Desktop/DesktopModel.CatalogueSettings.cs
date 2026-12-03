@@ -46,6 +46,7 @@ public sealed partial class DesktopModel
             Directory.CreateDirectory(AchievementLabsPaths.UpdateTestRoot);
             File.WriteAllText(AchievementLabsPaths.LocalFile("catalog-test-status.txt"), EventCatalogueStatus);
 #endif
+            await SearchPublicCatalogAsync();
             RefreshLibrarySupport();
             if (!QueueActive && !busy) await RefreshSelectedEventSupportAsync();
         } catch (OperationCanceledException) { }
