@@ -272,6 +272,12 @@ namespace AchievementLabs.Desktop.Workflows
             loadedTitleId = loadedXuid = "";
             var loadingTitleId = TitleId;
             var loadingXuid = account.XUIDOnly;
+            if (account.CatalogStatsAsync != null)
+            {
+                try { await account.CatalogStatsAsync(TitleId, CancellationToken.None); }
+                catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or HttpRequestException or TaskCanceledException)
+                { StatusText = $"Could not load catalog stats: {error.Message}"; }
+            }
             RefreshSupport();
             if (CurrentStatMode == "Event")
             {

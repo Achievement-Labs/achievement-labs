@@ -48,7 +48,7 @@ public sealed class EventCatalogClient : IDisposable
     private UpstreamEventCatalogue? Additions => Local is { } catalog ? additions ??= new(
         CacheFile("upstream-event-additions.json"), catalog.ProtectedTitleIds, catalog.Matches, catalog.ReservedTitleIds) : null;
     private UpstreamEventCatalogue? Custom => officialCatalog ? custom ??= new(CacheFile("custom-event-packs-v2.json"), []) : null;
-    private bool IsCustom(string id) => officialCatalog && Signed?.Effective(id) == null && Custom?.KnownTitleIds.Contains(id) == true;
+    private bool IsCustom(string id) => officialCatalog && Signed?.IsEventTitle(id) != true && Custom?.KnownTitleIds.Contains(id) == true;
     public IReadOnlyList<EventUpdateSkip> SkippedEntries => officialCatalog
         ? Custom?.SkippedEntries ?? Array.Empty<EventUpdateSkip>()
         : Additions?.SkippedEntries ?? Array.Empty<EventUpdateSkip>();
@@ -58,13 +58,14 @@ public sealed class EventCatalogClient : IDisposable
 
     /// <summary>Stat definitions and template for a title from the verified signed catalog (official mode); null when none are published.</summary>
     public CatalogStatData? CatalogStats(string id) => Signed?.StatData(id);
+    public Task<CatalogStatData?> CatalogStatsAsync(string id, CancellationToken ct = default) =>
+        Signed?.StatDataAsync(id, ct) ?? Task.FromResult<CatalogStatData?>(null);
     public PublicCatalogClient.Title[] OfficialTitles() => Signed?.DiscoveryTitles() ?? [];
 
     /// <summary>Revision, source and last error for one title (official mode).</summary>
     public EventTitleCatalogStatus? TitleCatalogStatus(string id)
     {
-        if (Signed?.Effective(id) is { } title)
-            return new(id, title.Revision, EventCatalogSource.Catalog, Signed.LastError(id));
+        if (Signed?.TitleStatus(id) is { } status) return status;
         return IsCustom(id) ? new(id, 0, EventCatalogSource.Custom, null) : null;
     }
     /// <summary>
@@ -115,47 +116,48 @@ public sealed class EventCatalogClient : IDisposable
 #endif
     }
 
-    public Task<EventCatalogStatus> GetCatalogAsync(CancellationToken ct)
+    public async Task<EventCatalogStatus> GetCatalogAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (!useLocal) return SendAsync<EventCatalogStatus>(HttpMethod.Get, "catalog", null, ct);
+        if (!useLocal) return await SendAsync<EventCatalogStatus>(HttpMethod.Get, "catalog", null, ct);
+        if (Signed is { AcceptedRevision: 0 } signed) await signed.EnsureManifestAsync(ct).ConfigureAwait(false);
         var support = GetLibrarySupport();
-        return Task.FromResult(new EventCatalogStatus(
+        return new EventCatalogStatus(
             support.Where(p => p.Value.Available && p.Value.FullySupported).Select(p => p.Key).ToArray(),
             support.Where(p => p.Value.Available && !p.Value.FullySupported).Select(p => p.Key).ToArray(), [],
-            support.Where(p => p.Value.Available && p.Value.PartiallySupported && !p.Value.FullySupported).Select(p => p.Key).ToArray()));
+            support.Where(p => p.Value.Available && p.Value.PartiallySupported && !p.Value.FullySupported).Select(p => p.Key).ToArray());
     }
-    public Task<EventTitleMapping> GetTitleAsync(string id, CancellationToken ct)
+    public async Task<EventTitleMapping> GetTitleAsync(string id, CancellationToken ct)
     {
-        if (IsCustom(id)) return Custom!.Contains(id) ? Task.FromResult(Custom.Title(id)) : Task.FromResult(new EventTitleMapping([]));
+        if (Signed is { AcceptedRevision: 0 } initial) await initial.EnsureManifestAsync(ct).ConfigureAwait(false);
+        if (IsCustom(id)) return Custom!.Contains(id) ? Custom.Title(id) : new EventTitleMapping([]);
         if (Signed != null)
-            return Signed.Effective(id) is { Enabled: true } title
-                ? AchievementLabs.MultiSelect.EventIdMapping.NormalizeCatalog(Task.FromResult(SignedEventCatalog.Mapping(title)), id)
-                : Task.FromResult(new EventTitleMapping([]));
+            return await Signed.EnsureTitleAsync(id, ct).ConfigureAwait(false) is { Enabled: true } title
+                ? await AchievementLabs.MultiSelect.EventIdMapping.NormalizeCatalog(Task.FromResult(SignedEventCatalog.Mapping(title)), id)
+                : new EventTitleMapping([]);
         var updates = Additions;
         if (updates?.KnownTitleIds.Contains(id) == true)
-            return updates.Contains(id) ? AchievementLabs.MultiSelect.EventIdMapping.NormalizeCatalog(Task.FromResult(updates.Title(id)), id)
-                : Task.FromResult(new EventTitleMapping([]));
-        return AchievementLabs.MultiSelect.EventIdMapping.NormalizeCatalog(Local?.Contains(id) == true ? Local.TitleAsync(id, ct)
+            return updates.Contains(id) ? await AchievementLabs.MultiSelect.EventIdMapping.NormalizeCatalog(Task.FromResult(updates.Title(id)), id)
+                : new EventTitleMapping([]);
+        return await AchievementLabs.MultiSelect.EventIdMapping.NormalizeCatalog(Local?.Contains(id) == true ? Local.TitleAsync(id, ct)
             : SendAsync<EventTitleMapping>(HttpMethod.Get, "titles/" + Uri.EscapeDataString(id), null, ct), id);
     }
-    public Task<EventPayloads> GetPayloadsAsync(string id, string achievementId, string xuid, CancellationToken ct)
+    public async Task<EventPayloads> GetPayloadsAsync(string id, string achievementId, string xuid, CancellationToken ct)
     {
 #if LABS_UPDATE_TESTING
-        if (id == "4294967294") return Task.FromException<EventPayloads>(new InvalidOperationException("The catalog-update fixture cannot submit telemetry."));
+        if (id == "4294967294") throw new InvalidOperationException("The catalog-update fixture cannot submit telemetry.");
 #endif
-        if (IsCustom(id)) return Custom!.PayloadsAsync(id, achievementId, xuid, ct);
+        if (Signed is { AcceptedRevision: 0 } initial) await initial.EnsureManifestAsync(ct).ConfigureAwait(false);
+        if (IsCustom(id)) return await Custom!.PayloadsAsync(id, achievementId, xuid, ct);
         // Read the winning snapshot once: an in-flight achievement finishes on it even if a refresh swaps the catalog.
         if (Signed != null)
-            return Signed.Effective(id) is { Enabled: true } title
-                ? SignedEventCatalog.PayloadsAsync(title, AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId), xuid, ct)
-                : Task.FromException<EventPayloads>(new InvalidOperationException("Event mapping is unavailable for this title."));
+            return await Signed.PayloadsAsync(id, AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId), xuid, ct);
         var updates = Additions;
         if (updates?.KnownTitleIds.Contains(id) == true)
-            return updates.Contains(id) ? updates.PayloadsAsync(id, achievementId, xuid, ct)
-                : Task.FromException<EventPayloads>(new InvalidOperationException("Event mapping is disabled for this title."));
-        return Local?.Contains(id) == true ? Local.PayloadsAsync(id, AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId), xuid, ct)
-            : SendAsync<EventPayloads>(HttpMethod.Post, "titles/" + Uri.EscapeDataString(id) + "/payloads", new { achievementId = AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId), xuid }, ct);
+            return updates.Contains(id) ? await updates.PayloadsAsync(id, achievementId, xuid, ct)
+                : throw new InvalidOperationException("Event mapping is disabled for this title.");
+        return await (Local?.Contains(id) == true ? Local.PayloadsAsync(id, AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId), xuid, ct)
+            : SendAsync<EventPayloads>(HttpMethod.Post, "titles/" + Uri.EscapeDataString(id) + "/payloads", new { achievementId = AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId), xuid }, ct));
     }
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)

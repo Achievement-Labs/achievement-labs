@@ -57,12 +57,14 @@ public sealed class SignedEventCatalog
     private sealed record Failure(string Sha256, string Error);
     // Listed: every title id that appeared in an accepted manifest; ids later dropped become removed tombstones.
     private sealed record Snapshot(int ManifestRevision, string Commit, DateTime CheckedUtc, Dictionary<string, Title> Cached, Dictionary<string, Failure> Failures,
-        HashSet<string> Listed, byte[]? ManifestBytes = null, HashSet<string>? StatsListed = null);
+        HashSet<string> Listed, byte[]? ManifestBytes = null, HashSet<string>? StatsListed = null, Dictionary<string, Entry>? Entries = null);
 
     private readonly string cacheDirectory;
     private readonly string publicKeyPem;
     private readonly string[] manifestUrls;
     private readonly HashSet<string> reserved;
+    private static readonly HttpClient DefaultDownloadHttp = new() { Timeout = TimeSpan.FromSeconds(25) };
+    private readonly HttpClient downloadHttp;
     private readonly SemaphoreSlim gate = new(1, 1);
     private Snapshot current = new(0, "", DateTime.MinValue, new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
 
@@ -71,11 +73,12 @@ public sealed class SignedEventCatalog
 
     /// <param name="publicKeyPem">Injectable for tests; defaults to <see cref="PublicKeyPem"/>.</param>
     public SignedEventCatalog(string cacheDirectory, IEnumerable<string>? reservedTitleIds = null,
-        string? publicKeyPem = null, IEnumerable<string>? manifestUrls = null)
+        string? publicKeyPem = null, IEnumerable<string>? manifestUrls = null, HttpClient? downloadHttp = null)
     {
         this.cacheDirectory = cacheDirectory;
         this.publicKeyPem = publicKeyPem ?? PublicKeyPem;
         this.manifestUrls = (manifestUrls ?? [ManifestUrl, MirrorManifestUrl]).Where(u => !string.IsNullOrWhiteSpace(u)).ToArray();
+        this.downloadHttp = downloadHttp ?? DefaultDownloadHttp;
         reserved = (reservedTitleIds ?? []).ToHashSet(StringComparer.Ordinal);
         Status = "Signed catalog not checked yet.";
         try { LoadCache(); }
@@ -143,12 +146,13 @@ public sealed class SignedEventCatalog
             if (p.Value is JObject f) failures[p.Name] = new((string?)f["sha256"] ?? "", (string?)f["error"] ?? "Rejected.");
         DateTime checkedUtc = DateTime.MinValue;
         try { checkedUtc = (DateTime?)state["checkedUtc"] ?? DateTime.MinValue; } catch (Exception e) when (IsDataError(e)) { }
-        Volatile.Write(ref current, new(floor, (string?)top.Manifest["commit"] ?? "", checkedUtc, cached, failures, listed, top.Bytes, statsListed));
+        Volatile.Write(ref current, new(floor, (string?)top.Manifest["commit"] ?? "", checkedUtc, cached, failures, listed, top.Bytes, statsListed, top.Entries));
         Status = StatusLine(Volatile.Read(ref current), null);
     }
 
     // StatOnly: the entry came from the manifest's optional statsTitles map (Stats editor data only, bundle "data": null).
-    private sealed record Entry(int Revision, string Sha256, long Size, string? Path, bool Enabled, bool StatOnly = false);
+    private sealed record Entry(int Revision, string Sha256, long Size, string? Path, bool Enabled, bool StatOnly = false,
+        string Name = "", bool FullySupported = false, bool PartiallySupported = false, int Achievements = 0);
     private static IEnumerable<(string Id, Entry Entry)> Entries(JObject manifest)
     {
         if ((int?)manifest["schema"] != 1) throw new InvalidDataException("Unsupported catalog schema.");
@@ -169,7 +173,7 @@ public sealed class SignedEventCatalog
             if (!Regex.IsMatch(sha, "^[0-9a-f]{64}$") || size is < 1 or > 64 * 1024 * 1024
                 || !Regex.IsMatch(path, @"^titles/" + p.Name + @"\.[0-9a-f]{12}\.json$"))
                 throw new InvalidDataException("Invalid manifest entry for stats title " + p.Name + ".");
-            yield return (p.Name, new(revision, sha, size, path, true, StatOnly: true));
+            yield return (p.Name, new(revision, sha, size, path, true, StatOnly: true, Name: (string?)t["name"] ?? p.Name));
         }
         foreach (var p in titles.Properties())
         {
@@ -177,12 +181,14 @@ public sealed class SignedEventCatalog
             var revision = (int?)t["revision"] ?? throw new InvalidDataException("Title revision missing.");
             if (revision < 0 || revision > manifestRevision) throw new InvalidDataException("Title " + p.Name + " revision " + revision + " is above manifest revision " + manifestRevision + ".");
             var enabled = (bool?)t["enabled"] ?? throw new InvalidDataException("Title enabled flag missing.");
-            if (!enabled) { yield return (p.Name, new(revision, "", 0, null, false)); continue; }
+            if (!enabled) { yield return (p.Name, new(revision, "", 0, null, false, Name: (string?)t["name"] ?? p.Name)); continue; }
             var sha = (string?)t["sha256"] ?? ""; var path = (string?)t["path"] ?? ""; var size = (long?)t["size"] ?? -1;
             if (!Regex.IsMatch(sha, "^[0-9a-f]{64}$") || size is < 1 or > 64 * 1024 * 1024
                 || !Regex.IsMatch(path, @"^titles/" + p.Name + @"\.[0-9a-f]{12}\.json$"))
                 throw new InvalidDataException("Invalid manifest entry for title " + p.Name + ".");
-            yield return (p.Name, new(revision, sha, size, path, true));
+            yield return (p.Name, new(revision, sha, size, path, true, Name: (string?)t["name"] ?? p.Name,
+                FullySupported: (bool?)t["fullySupported"] == true, PartiallySupported: (bool?)t["partiallySupported"] == true,
+                Achievements: (int?)t["achievements"] ?? 0));
         }
     }
 
@@ -218,7 +224,29 @@ public sealed class SignedEventCatalog
     internal Title? Cached(string id) => Volatile.Read(ref current).Cached.GetValueOrDefault(id);
     public string? LastError(string id) => Volatile.Read(ref current).Failures.GetValueOrDefault(id)?.Error;
     /// <summary>Event (non stat-only) title ids, including disabled and removed ones.</summary>
-    public string[] KnownTitleIds => Volatile.Read(ref current).Cached.Where(p => !p.Value.StatOnly).Select(p => p.Key).ToArray();
+    public string[] KnownTitleIds
+    {
+        get
+        {
+            var snapshot = Volatile.Read(ref current);
+            return (snapshot.Entries ?? []).Where(p => !p.Value.StatOnly).Select(p => p.Key)
+                .Concat(snapshot.Cached.Where(p => p.Value.Removed && !p.Value.StatOnly).Select(p => p.Key)).Distinct(StringComparer.Ordinal).ToArray();
+        }
+    }
+    public bool IsEventTitle(string id)
+    {
+        var snapshot = Volatile.Read(ref current);
+        return snapshot.Entries?.GetValueOrDefault(id) is { StatOnly: false }
+            || snapshot.Cached.GetValueOrDefault(id) is { Removed: true, StatOnly: false };
+    }
+    public EventTitleCatalogStatus? TitleStatus(string id)
+    {
+        var snapshot = Volatile.Read(ref current);
+        if (snapshot.Entries?.GetValueOrDefault(id) is { StatOnly: false } entry)
+            return new(id, entry.Revision, EventCatalogSource.Catalog, snapshot.Failures.GetValueOrDefault(id)?.Error);
+        return snapshot.Cached.GetValueOrDefault(id) is { Removed: true, StatOnly: false } removed
+            ? new(id, removed.Revision, EventCatalogSource.Catalog, null) : null;
+    }
     public string[] FailedTitleIds => Volatile.Read(ref current).Failures.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
     /// <summary>The verified signed-catalog event title (last good version on per-title failure), or null when unknown or stat-only.</summary>
@@ -227,22 +255,30 @@ public sealed class SignedEventCatalog
     public CatalogStatData? StatData(string id) =>
         Cached(id) is { Enabled: true, Removed: false, Stats: { } stats } t ? new((JObject)stats.DeepClone(), t.Template) : null;
 
-    internal PublicCatalogClient.Title[] DiscoveryTitles() => KnownTitleIds.Select(Effective)
-        .OfType<Title>().Where(t => t.Enabled && !t.Removed).Select(t =>
+    internal PublicCatalogClient.Title[] DiscoveryTitles() => (Volatile.Read(ref current).Entries ?? [])
+        .Where(p => p.Value.Enabled && !p.Value.StatOnly).Select(p =>
         {
-            var support = Support(t);
-            var metadata = XboxTitleCatalog.Find(t.Id);
-            return new PublicCatalogClient.Title(t.Id, (string?)t.Block["TitleName"] ?? metadata?.Name ?? t.Id, [],
-                metadata?.Platforms ?? [], support.FullySupported ? "Supported" : support.PartiallySupported ? "PartiallySupported" : "Testing",
-                true, support.Mapped, metadata?.TotalAchievements)
+            var (id, entry) = p;
+            var metadata = XboxTitleCatalog.Find(id);
+            return new PublicCatalogClient.Title(id, entry.Name.Length > 0 ? entry.Name : metadata?.Name ?? id, [],
+                metadata?.Platforms ?? [], entry.FullySupported ? "Supported" : entry.PartiallySupported ? "PartiallySupported" : "Testing",
+                true, entry.Achievements, metadata?.TotalAchievements)
                 { AchievementsType = metadata?.AchievementsType, StatsType = metadata?.StatsType };
         }).OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.TitleId).ToArray();
 
     internal static LibraryEventSupport Support(Title title) => new(title.Enabled, (bool?)title.Block["FullySupported"] == true,
         (title.Block["Achievements"] as JObject)?.Count ?? 0, PartiallySupported: (bool?)title.Block["PartiallySupported"] == true);
-    public Dictionary<string, LibraryEventSupport> LibrarySupport() => KnownTitleIds.Select(id => (id, t: Effective(id)!))
-        .ToDictionary(x => x.id, x => Support(x.t) with { CatalogRevision = x.t.Revision,
-            CatalogSource = EventCatalogSource.Catalog, CatalogError = LastError(x.id) });
+    public Dictionary<string, LibraryEventSupport> LibrarySupport()
+    {
+        var snapshot = Volatile.Read(ref current);
+        var result = (snapshot.Entries ?? []).Where(p => !p.Value.StatOnly).ToDictionary(p => p.Key, p =>
+            new LibraryEventSupport(p.Value.Enabled, p.Value.FullySupported, p.Value.Achievements,
+                PartiallySupported: p.Value.PartiallySupported) { CatalogRevision = p.Value.Revision,
+                    CatalogSource = EventCatalogSource.Catalog, CatalogError = snapshot.Failures.GetValueOrDefault(p.Key)?.Error });
+        foreach (var (id, title) in snapshot.Cached.Where(p => p.Value.Removed && !p.Value.StatOnly))
+            result.TryAdd(id, Support(title) with { CatalogRevision = title.Revision, CatalogSource = EventCatalogSource.Catalog });
+        return result;
+    }
 
     internal static EventTitleMapping Mapping(Title title) => new(((JObject)title.Block["Achievements"]!).Properties().Select(p => p.Name).ToArray());
     internal static async Task<EventPayloads> PayloadsAsync(Title title, string achievementId, string xuid, CancellationToken ct)
@@ -252,12 +288,71 @@ public sealed class SignedEventCatalog
             (_, token) => { token.ThrowIfCancellationRequested(); return Task.FromResult(title.Template); });
         return new((await catalog.BuildPayloadsAsync(title.Id, achievementId, xuid, DateTime.UtcNow, ct).ConfigureAwait(false)).ToArray());
     }
-    public Task<EventPayloads> PayloadsAsync(string id, string achievementId, string xuid, CancellationToken ct) =>
-        Effective(id) is { } title ? PayloadsAsync(title, achievementId, xuid, ct) : Task.FromException<EventPayloads>(new InvalidOperationException("Title is not in the signed catalog."));
+    public async Task<EventPayloads> PayloadsAsync(string id, string achievementId, string xuid, CancellationToken ct) =>
+        await EnsureTitleAsync(id, ct).ConfigureAwait(false) is { Enabled: true } title
+            ? await PayloadsAsync(title, achievementId, xuid, ct).ConfigureAwait(false)
+            : throw new InvalidOperationException("Event mapping is unavailable for this title.");
+
+    /// <summary>Fetches one selected bundle after checking its signed manifest entry. A missing cache file is retried.</summary>
+    internal async Task<Title?> EnsureTitleAsync(string id, CancellationToken ct = default)
+    {
+        if (AcceptedRevision == 0) await RefreshAsync(downloadHttp, startup: true, ct: ct).ConfigureAwait(false);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var snapshot = Volatile.Read(ref current);
+            if (reserved.Contains(id) || snapshot.Entries?.GetValueOrDefault(id) is not { } entry)
+                return Effective(id);
+            if (!entry.Enabled) return Effective(id);
+            var old = snapshot.Cached.GetValueOrDefault(id);
+            if (old is { Enabled: true } && old.Sha256 == entry.Sha256 && old.StatOnly == entry.StatOnly) return old;
+            Exception? last = null;
+            foreach (var manifestUrl in manifestUrls)
+            {
+                try
+                {
+                    var baseUrl = manifestUrl[..(manifestUrl.LastIndexOf('/') + 1)];
+                    var bytes = await ReadBytesAsync(downloadHttp, baseUrl + entry.Path, checked((int)entry.Size), ct).ConfigureAwait(false);
+                    var title = ParseBundle(id, entry, bytes, snapshot.ManifestRevision);
+                    Directory.CreateDirectory(Path.Combine(cacheDirectory, "titles"));
+                    await WriteAtomicAsync(TitlePath(title.FileName!), bytes, ct).ConfigureAwait(false);
+                    var cached = new Dictionary<string, Title>(snapshot.Cached, StringComparer.Ordinal) { [id] = title };
+                    var failures = new Dictionary<string, Failure>(snapshot.Failures, StringComparer.Ordinal); failures.Remove(id);
+                    var next = snapshot with { Cached = cached, Failures = failures };
+                    await SaveStateAsync(next, ct).ConfigureAwait(false);
+                    Volatile.Write(ref current, next);
+                    PruneTitleFiles(next);
+                    Status = StatusLine(next, 1);
+                    return title;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception e) when (IsDataError(e) || e is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException)
+                { last = e; }
+            }
+            var reason = last is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : last is TaskCanceledException ? "HTTP timeout" : last?.Message ?? "no catalog URL configured";
+            var failedTitles = new Dictionary<string, Failure>(snapshot.Failures, StringComparer.Ordinal) { [id] = new(entry.Sha256, reason) };
+            var failedSnapshot = snapshot with { Failures = failedTitles };
+            try { await SaveStateAsync(failedSnapshot, ct).ConfigureAwait(false); } catch (IOException) { }
+            Volatile.Write(ref current, failedSnapshot);
+            Status = StatusLine(failedSnapshot, 0);
+            if (old is { Removed: false }) return old;
+            throw new InvalidOperationException($"Could not load the signed event catalog title {id}: {reason}", last);
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<CatalogStatData?> StatDataAsync(string id, CancellationToken ct = default)
+    {
+        await EnsureTitleAsync(id, ct).ConfigureAwait(false);
+        return StatData(id);
+    }
+
+    internal Task<CatalogRefreshOutcome> EnsureManifestAsync(CancellationToken ct = default) =>
+        AcceptedRevision == 0 ? RefreshAsync(downloadHttp, startup: true, ct: ct)
+            : Task.FromResult(CatalogRefreshOutcome.Unchanged);
 
     /// <summary>
-    /// Fetches and verifies the manifest, then downloads only titles whose sha256 changed. Never blocks on the
-    /// unlock queue: the new snapshot is published with Volatile.Write, so in-flight payload builds keep the old one.
+    /// Fetches and verifies only the manifest. A selected title is downloaded by EnsureTitleAsync when needed.
     /// </summary>
     public async Task<CatalogRefreshOutcome> RefreshAsync(HttpClient http, bool force = false, CancellationToken ct = default, bool startup = false)
     {
@@ -298,41 +393,23 @@ public sealed class SignedEventCatalog
                 Status = StatusLine(checkedSnapshot, 0);
                 return CatalogRefreshOutcome.Unchanged;
             }
-            var entries = Entries(manifest).ToList();
+            var entries = Entries(manifest).ToDictionary(e => e.Id, e => e.Entry, StringComparer.Ordinal);
 
             var cached = new Dictionary<string, Title>(StringComparer.Ordinal);
             var failures = new Dictionary<string, Failure>(StringComparer.Ordinal);
-            int downloaded = 0;
             foreach (var (id, entry) in entries)
             {
                 ct.ThrowIfCancellationRequested();
                 if (reserved.Contains(id)) continue;
                 var old = previous.Cached.GetValueOrDefault(id);
                 if (!entry.Enabled) { cached[id] = Disabled(id, entry.Revision) with { FromManifest = revision }; continue; }
-                if (old is { Enabled: true } && old.Sha256 == entry.Sha256 && old.StatOnly == entry.StatOnly) { cached[id] = old; continue; }
-                if (!force && previous.Failures.GetValueOrDefault(id) is { } failed && failed.Sha256 == entry.Sha256 && !failed.Error.StartsWith("HTTP ", StringComparison.Ordinal))
-                { failures[id] = failed; if (old is { Removed: false }) cached[id] = old; continue; }
-                try
-                {
-                    var bytes = await ReadBytesAsync(http, baseUrl + entry.Path, checked((int)entry.Size), ct).ConfigureAwait(false);
-                    downloaded++;
-                    var title = ParseBundle(id, entry, bytes, revision);
-                    Directory.CreateDirectory(Path.Combine(cacheDirectory, "titles"));
-                    await WriteAtomicAsync(TitlePath(title.FileName!), bytes, ct).ConfigureAwait(false);
-                    cached[id] = title;
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                catch (Exception e) when (IsDataError(e) || e is HttpRequestException or IOException or TaskCanceledException)
-                {
-                    // Per-title isolation: keep the previous good version and continue.
-                    failures[id] = new(entry.Sha256, e is HttpRequestException h ? $"HTTP {(int?)h.StatusCode}" : e is TaskCanceledException ? "HTTP timeout" : e.Message);
-                    if (old is { Removed: false }) cached[id] = old;
-                }
+                if (old is { Removed: false } && old.StatOnly == entry.StatOnly) cached[id] = old;
+                if (previous.Failures.GetValueOrDefault(id) is { } failed && failed.Sha256 == entry.Sha256) failures[id] = failed;
             }
             // A title dropped after appearing in an accepted manifest counts as disabled (old official behaviour):
             // it is kept as a removed tombstone. Tombstones are computed against every id listed by any accepted manifest,
             // cached or not, so a title that failed every download is still disabled after the catalog drops it.
-            var inManifest = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+            var inManifest = entries.Keys.ToHashSet(StringComparer.Ordinal);
             var listed = new HashSet<string>(previous.Listed, StringComparer.Ordinal); listed.UnionWith(inManifest);
             // Stat-only membership persists for dropped ids so their tombstones never become event titles (also across restarts).
             var statsListed = new HashSet<string>(previous.StatsListed ?? [], StringComparer.Ordinal);
@@ -340,15 +417,15 @@ public sealed class SignedEventCatalog
             foreach (var gone in listed.Where(id => !inManifest.Contains(id) && !reserved.Contains(id)))
                 cached[gone] = Disabled(gone, previous.Cached.GetValueOrDefault(gone)?.Revision ?? 0) with { Removed = true, FromManifest = revision,
                     StatOnly = statsListed.Contains(gone) }; // a dropped stat-only title stays out of event support
-            var next = new Snapshot(revision, (string?)manifest["commit"] ?? "", DateTime.UtcNow, cached, failures, listed, manifestBytes, statsListed);
+            var next = new Snapshot(revision, (string?)manifest["commit"] ?? "", DateTime.UtcNow, cached, failures, listed, manifestBytes, statsListed, entries);
             Directory.CreateDirectory(ManifestFolder);
             await WriteAtomicAsync(ManifestPath(revision) + ".sig", Encoding.ASCII.GetBytes(signature), ct).ConfigureAwait(false);
             await WriteAtomicAsync(ManifestPath(revision), manifestBytes, ct).ConfigureAwait(false);
             await SaveStateAsync(next, ct).ConfigureAwait(false);
             Volatile.Write(ref current, next);
             PruneTitleFiles(next);
-            Status = StatusLine(next, downloaded);
-            return downloaded == 0 && revision == previous.ManifestRevision && failures.Count == previous.Failures.Count
+            Status = StatusLine(next, 0);
+            return revision == previous.ManifestRevision && failures.Count == previous.Failures.Count
                 ? CatalogRefreshOutcome.Unchanged : CatalogRefreshOutcome.Applied;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
