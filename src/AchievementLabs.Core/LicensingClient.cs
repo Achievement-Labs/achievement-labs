@@ -28,41 +28,43 @@ public sealed class EventCatalogClient : IDisposable
     public EventCatalogClient() { }
     public EventCatalogClient(bool useBundledCatalog, Func<string?>? eventsDirectory = null, bool officialCatalog = false)
     { useLocal = useBundledCatalog; directory = officialCatalog ? null : eventsDirectory; this.officialCatalog = officialCatalog; }
-    /// <summary>Official-mode client over injected sources: a signed catalog, an Events/ folder and a cache folder (tests).</summary>
-    public EventCatalogClient(SignedEventCatalog signedCatalog, string eventsDirectory, string cacheDirectory)
-    { useLocal = true; officialCatalog = true; signed = signedCatalog; directory = () => eventsDirectory; cacheRoot = cacheDirectory; }
+    /// <summary>Official-mode client over an injected signed catalog and custom-pack cache folder (tests).</summary>
+    public EventCatalogClient(SignedEventCatalog signedCatalog, string cacheDirectory)
+    { useLocal = true; officialCatalog = true; signed = signedCatalog; cacheRoot = cacheDirectory; }
     private readonly string? cacheRoot;
     private string CacheFile(string name) => cacheRoot != null ? Path.Combine(cacheRoot, name) : AchievementLabsPaths.LocalFile(name);
     private LocalEventCatalogue? Local
     {
         get
         {
-            if (!useLocal) return null;
-            var path = directory?.Invoke();
-            var stamp = path == null ? default : File.GetLastWriteTimeUtc(EventCatalogStorage.IndexPath(path));
+            // Folder catalogs are for non-official clients only; nothing is embedded in the app.
+            if (!useLocal || officialCatalog || directory?.Invoke() is not { } path) return null;
+            var stamp = File.GetLastWriteTimeUtc(EventCatalogStorage.IndexPath(path));
             if (local == null || path != loadedPath || stamp != loadedTimestamp) { local = new(path); loadedPath = path; loadedTimestamp = stamp; additions = null; }
             return local;
         }
     }
+    // Imported packs layered over a folder catalog (non-official clients only).
     private UpstreamEventCatalogue? Additions => Local is { } catalog ? additions ??= new(
-        CacheFile(officialCatalog ? "official-event-catalog-v2.json.br" : "upstream-event-additions.json"),
-        officialCatalog ? ["345903534"] : catalog.ProtectedTitleIds, catalog.Matches, catalog.ReservedTitleIds, officialCatalog) : null;
+        CacheFile("upstream-event-additions.json"), catalog.ProtectedTitleIds, catalog.Matches, catalog.ReservedTitleIds) : null;
     private UpstreamEventCatalogue? Custom => officialCatalog ? custom ??= new(CacheFile("custom-event-packs-v2.json"), []) : null;
     private bool IsCustom(string id) => officialCatalog && Signed?.Effective(id) == null && Custom?.KnownTitleIds.Contains(id) == true;
     public IReadOnlyList<EventUpdateSkip> SkippedEntries => officialCatalog
         ? Custom?.SkippedEntries ?? Array.Empty<EventUpdateSkip>()
         : Additions?.SkippedEntries ?? Array.Empty<EventUpdateSkip>();
     private SignedEventCatalog? signed;
-    private SignedEventCatalog? Signed => officialCatalog && useLocal ? signed ??= new(AchievementLabsPaths.LocalFile("signed-event-catalog"),
-        bundledSnapshot: BundledCatalogSnapshot.Present ? BundledCatalogSnapshot.Read : null) : null;
+    // The only official event source: the signed GitHub catalog and its verified on-disk cache.
+    private SignedEventCatalog? Signed => officialCatalog && useLocal ? signed ??= new(AchievementLabsPaths.LocalFile("signed-event-catalog")) : null;
 
+    /// <summary>Stat definitions and template for a title from the verified signed catalog (official mode); null when none are published.</summary>
+    public CatalogStatData? CatalogStats(string id) => Signed?.StatData(id);
     public PublicCatalogClient.Title[] OfficialTitles() => Signed?.DiscoveryTitles() ?? [];
 
     /// <summary>Revision, source and last error for one title (official mode).</summary>
     public EventTitleCatalogStatus? TitleCatalogStatus(string id)
     {
         if (Signed?.Effective(id) is { } title)
-            return new(id, title.Revision, Signed.EffectiveIsCached(id) ? EventCatalogSource.Catalog : EventCatalogSource.Bundled, Signed.LastError(id));
+            return new(id, title.Revision, EventCatalogSource.Catalog, Signed.LastError(id));
         return IsCustom(id) ? new(id, 0, EventCatalogSource.Custom, null) : null;
     }
     /// <summary>
@@ -78,12 +80,12 @@ public sealed class EventCatalogClient : IDisposable
                 return Signed.Effective(id) is { Enabled: true } t
                     ? "signed:" + EventCheckpoint.Fingerprint(t.Block["Achievements"]?[AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId)], t.Template)
                     : null;
-            if (Additions?.KnownTitleIds.Contains(id) == true) return "release:" + Additions.Fingerprint(id, achievementId);
+            if (Additions?.KnownTitleIds.Contains(id) == true) return "pack:" + Additions.Fingerprint(id, achievementId);
             return Local?.Contains(id) == true ? "local:" + Local.Fingerprint(id, AchievementLabs.MultiSelect.EventIdMapping.PayloadId(id, achievementId)) : null;
         }
         catch (Exception e) when (e is InvalidOperationException or InvalidDataException or KeyNotFoundException or IOException or Newtonsoft.Json.JsonException or ArgumentException) { return null; }
     }
-    public string UpstreamStatus => Signed?.Status ?? Additions?.Status ?? "New-title updates unavailable.";
+    public string UpstreamStatus => Signed?.Status ?? Additions?.Status ?? "Event catalog unavailable.";
     public Task<int> ImportEventPackAsync(string text, CancellationToken ct) => (Custom ?? Additions ?? throw new InvalidOperationException("Local event data is unavailable.")).ImportPackAsync(text, ct);
     public Dictionary<string, LibraryEventSupport> GetLibrarySupport()
     {
@@ -101,19 +103,15 @@ public sealed class EventCatalogClient : IDisposable
             support[item.Key] = item.Value with { FullySupported = false, PartiallySupported = false, Note = "Custom event pack; not an official support classification." };
         return support;
     }
-    public string[] BundledTitleIds => Local?.TitleIds ?? [];
-    /// <summary>Refresh official data from the signed repository feed, retaining verified data on failure.</summary>
+    /// <summary>Title ids served by a non-official folder catalog; empty for the official client.</summary>
+    public string[] LocalTitleIds => Local?.TitleIds ?? [];
+    /// <summary>Refresh official data from the signed catalog, retaining verified data on failure. Folder catalogs never download.</summary>
     public async Task RefreshUpstreamAsync(HttpClient sourceHttp, bool force, CancellationToken ct, bool startup = false)
     {
 #if LABS_DEV
         return; // Dev builds stay local-only.
 #else
-        if (Signed is { } s)
-        {
-            await s.RefreshAsync(sourceHttp, force, ct, startup).ConfigureAwait(false);
-            return;
-        }
-        if (Additions is { } a) await a.RefreshAsync(sourceHttp, force, ct, startup).ConfigureAwait(false);
+        if (Signed is { } s) await s.RefreshAsync(sourceHttp, force, ct, startup).ConfigureAwait(false);
 #endif
     }
 

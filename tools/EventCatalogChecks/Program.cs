@@ -13,18 +13,10 @@ if (args is ["--profile-catalog"]) { CatalogPerformanceChecks.Run(); return; }
 if (args is ["--reported-mappings", var eventsDirectory]) { await ReportedMappingChecks.RunAsync(eventsDirectory); return; }
 if (args is ["--stat-templates", var statDirectory, var statInventory]) { await StatTemplateChecks.RunAsync(statDirectory, statInventory); return; }
 if (args is ["--idarb-mappings", var idarbDirectory]) { await IdarbMappingChecks.RunAsync(idarbDirectory); return; }
-if (args is ["--managed-upgrade"]) { await ManagedEventCatalogChecks.RunAsync(); return; }
-if (args is ["--install-bundled", var destination])
-{
-    typeof(ManagedEventCatalog).GetMethod("Install", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
-        .Invoke(null, [destination, "offline-bundle-check", (Func<string, string?>)BundledEventFiles.Read]);
-    Console.WriteLine("PASS: full bundle installed and validated through consumer into " + destination);
-    return;
-}
+if (args is ["--no-embedded-events", .. var assemblies]) { NoEmbeddedEventsCheck.Run(assemblies); return; }
 var temporary = Path.Combine(Path.GetTempPath(), "labs-catalog-checks-" + Guid.NewGuid().ToString("N"));
 if (args is ["--public-api-live"]) { await PublicCatalogChecks.LiveAsync(); return; }
 if (args is ["--public-api"]) { await PublicCatalogChecks.RunAsync(); return; }
-if (args is ["--official-release", var sourceDirectory]) { await OfficialReleaseChecks.RunAsync(sourceDirectory); return; }
 Directory.CreateDirectory(temporary);
 try
 {
@@ -70,11 +62,13 @@ try
     bad = (JObject)data.DeepClone(); bad["SupportedTitleIDs"] = new JArray("8"); await Bad(bad, "Wrong title identity");
     await File.WriteAllTextAsync(Path.Combine(split, "7", "Data.json"), "{\"7\":{},\"7\":{},\"SupportedTitleIDs\":[\"7\"]}");
     await Reject(async () => { await new EventCatalog(split).ReadTitleAsync("7"); }, "Duplicate title keys");
-    using (var bundled = new EventCatalogClient(true))
+    // The repository's author-maintained catalog, read from disk (nothing is embedded in the app).
+    var appEvents = RepoPaths.AppEvents;
+    using (var authored = new EventCatalogClient(true, () => appEvents))
     {
-        Check(bundled.BundledTitleIds.Contains("572802557"), "Nested embedded index loaded");
-        var mapping = await bundled.GetTitleAsync("572802557", default);
-        Check(mapping.AchievementIds.Length == 91, "Nested embedded mappings and template loaded");
+        Check(authored.LocalTitleIds.Contains("572802557"), "Nested folder index loaded");
+        var mapping = await authored.GetTitleAsync("572802557", default);
+        Check(mapping.AchievementIds.Length == 91, "Nested folder mappings and template loaded");
     }
     using (var official = new EventCatalogClient(true, () => flat, officialCatalog: true))
     {
@@ -85,8 +79,9 @@ try
         Check(fixtureBlocked, "Catalog update fixture cannot submit telemetry");
 #endif
         Check(!official.GetLibrarySupport().ContainsKey("7"), "Local fixture cannot add an official title.");
+        Check(official.LocalTitleIds.Length == 0, "Official client never reads a folder catalog.");
     }
-    using (var embedded = new EventCatalogClient(true))
+    using (var embedded = new EventCatalogClient(true, () => appEvents))
     {
         var support = embedded.GetLibrarySupport();
         var status = await embedded.GetCatalogAsync(default);
@@ -95,34 +90,24 @@ try
             Check(support[id].Available && support[id].FullySupported && status.TitleIds.Contains(id), "Confirmed title is supported consistently: " + id);
             Check(LibrarySupportBadge.Resolve(false, true, true, support[id].Available, support[id].FullySupported,
                 support[id].Mapped, 700, support[id].PartiallySupported).Kind == "supported", "Counts cannot downgrade confirmed title: " + id);
-            Check((await embedded.GetTitleAsync(id, default)).AchievementIds.Length > 0, "Embedded mapping available: " + id);
+            Check((await embedded.GetTitleAsync(id, default)).AchievementIds.Length > 0, "Authored mapping available: " + id);
         }
         foreach (var entry in support)
         {
             Check(status.TitleIds.Contains(entry.Key) == (entry.Value.Available && entry.Value.FullySupported), "Access and badge status agree: " + entry.Key);
             Check((status.PartialTitleIds ?? []).Contains(entry.Key) == (entry.Value.Available && entry.Value.PartiallySupported && !entry.Value.FullySupported), "Partial classification agrees: " + entry.Key);
         }
-        Console.WriteLine($"PASS: {support.Count} embedded title labels match access lists; all three confirmed titles accessible.");
+        Console.WriteLine($"PASS: {support.Count} authored title labels match access lists; all three confirmed titles accessible.");
     }
     UpstreamEventCatalogueTests.Run();
     await PreviewFeatureChecks.RunAsync();
-    Console.WriteLine("PASS: legacy and indexed catalogs, lazy loading, cache refresh, schema rejection, embedded resources and archive compatibility. No live requests.");
+    Console.WriteLine("PASS: legacy and indexed catalogs, lazy loading, cache refresh, schema rejection and pack imports. No live requests.");
 }
 finally { Directory.Delete(temporary, true); }
 
-if ((args.Length == 2 && args[0] == "--render") || args is ["--render-bundled"])
+if (args.Length == 2 && args[0] == "--render")
 {
-    EventCatalog catalog;
-    if (args is ["--render-bundled"])
-    {
-        // Exercise the app's ZIP reader and its actual storage/parser/rendering path without network access.
-        var type = typeof(EventCatalog).Assembly.GetType("AchievementLabs.Core.LocalEventCatalogue", throwOnError: true)!;
-        var local = type.GetConstructor([typeof(string)])!.Invoke([null]);
-        var storage = type.GetField("storage", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(local)!;
-        catalog = (EventCatalog)Activator.CreateInstance(typeof(EventCatalog), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
-            binder: null, args: [storage], culture: null)!;
-    }
-    else catalog = new EventCatalog(args[1]);
+    var catalog = new EventCatalog(args[1]);
     var index = await catalog.ReadIndexAsync();
     int titles = 0, achievements = 0, payloads = 0; var failures = new List<string>();
     foreach (var title in index.Properties().Where(p => p.Name.All(char.IsDigit)))

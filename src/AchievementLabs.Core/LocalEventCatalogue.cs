@@ -2,18 +2,18 @@ using Newtonsoft.Json.Linq;
 
 namespace AchievementLabs.Core;
 
-/// <summary>Author-maintained data, with an embedded copy of the same source for portable builds.</summary>
+/// <summary>
+/// Author-maintained event data read from a folder on disk (non-official clients, tests and tooling).
+/// Nothing is embedded in the app; the official desktop client reads only <see cref="SignedEventCatalog"/>.
+/// </summary>
 internal sealed class LocalEventCatalogue
 {
     private readonly JObject data;
-    private readonly bool externalCatalog;
     private readonly EventCatalogStorage storage;
     private readonly HashSet<string> supported;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Version, Task<EventTitleMapping> Result)> validated = new();
     public string[] ReservedTitleIds => data.Properties().Where(p => uint.TryParse(p.Name, out _)).Select(p => p.Name).ToArray();
-    public string[] ProtectedTitleIds => externalCatalog ? ReservedTitleIds : data.Properties()
-        .Where(p => p.Value is JObject block && ((bool?)block["Enabled"] == false || AchievementLabs.MultiSelect.EditionMapping.Supports(p.Name) || p.Name is "572802557" or "345903534"))
-        .Select(p => p.Name).ToArray();
+    public string[] ProtectedTitleIds => ReservedTitleIds;
     public bool Matches(string id, JObject block, string template)
     {
         if (data[id] is not JObject) return false;
@@ -27,20 +27,16 @@ internal sealed class LocalEventCatalogue
         catch (Exception error) when (error is IOException or InvalidDataException or Newtonsoft.Json.JsonException) { return false; }
     }
     public string[] TitleIds => supported.Where(id => id != "345903534").ToArray();
-    public LocalEventCatalogue(string? path)
+    public LocalEventCatalogue(string path)
     {
-        var external = path != null && (File.Exists(Path.Combine(path, "index.json")) || File.Exists(Path.Combine(path, "Data.json")));
-        externalCatalog = external;
-        storage = external ? new EventCatalogStorage(path!) : new EventCatalogStorage(HasResource("index.json"),
-            (name, ct) => { ct.ThrowIfCancellationRequested(); return Task.FromResult(Resource(name)); });
+        if (!File.Exists(Path.Combine(path, "index.json")) && !File.Exists(Path.Combine(path, "Data.json")))
+            throw new InvalidDataException("No event catalog index was found in " + path);
+        storage = new EventCatalogStorage(path);
         data = storage.Index;
         if (data.Properties().LastOrDefault()?.Name != "SupportedTitleIDs") throw new InvalidDataException("SupportedTitleIDs must be last in the local catalogue.");
         supported = (data["SupportedTitleIDs"] as JArray ?? throw new InvalidDataException("Missing supported title IDs."))
             .Select(i => i.ToString()).Where(id => data[id] is JObject b && (bool?)b["Enabled"] != false).ToHashSet(StringComparer.Ordinal);
     }
-    private static bool HasResource(string path) => BundledEventFiles.Contains(path);
-    private static string Resource(string path) => BundledEventFiles.Read(path)
-        ?? throw new InvalidDataException("Local event file is missing: " + path);
     public string? Fingerprint(string id, string achievementId) => EventCheckpoint.Fingerprint(
         storage.ReadTitleAsync(id, CancellationToken.None).GetAwaiter().GetResult()["Achievements"]?[achievementId],
         storage.ReadTemplateAsync(id, CancellationToken.None).GetAwaiter().GetResult());
@@ -81,17 +77,6 @@ internal sealed class LocalEventCatalogue
             if (supportCache.TryGetValue(id, out var cached) && cached.Version == version) { result[id] = cached.Support; continue; }
             try
             {
-                // Badges need only published counts/status, never the full event recipes.
-                // External editing catalogs still use the consumer validation below.
-                if (!externalCatalog && PublicCatalogClient.BundledTitles.TryGetValue(id, out var metadata))
-                {
-                    var summary = (JObject)property.Value;
-                    var badge = new LibraryEventSupport(supported.Contains(id), (bool?)summary["FullySupported"] == true,
-                        metadata.MappedAchievementCount,
-                        id == "345903534" ? "Uses the original event service; bundled recipes are not used for this edition." : null,
-                        (bool?)summary["PartiallySupported"] == true);
-                    supportCache[id] = (version, badge); result[id] = badge; continue;
-                }
                 var block = storage.ReadTitleAsync(id, CancellationToken.None).GetAwaiter().GetResult();
                 EventCatalogSchema.ValidateTitle(block);
                 var item = new LibraryEventSupport(supported.Contains(id), (bool?)block["FullySupported"] == true,

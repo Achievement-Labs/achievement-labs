@@ -6,7 +6,7 @@ namespace AchievementLabs.Desktop;
 public sealed partial class DesktopModel
 {
     private bool eventRefreshRunning;
-    private string eventCatalogueStatus = "Bundled event data loaded. Upstream checks refresh mappings and support status.";
+    private string eventCatalogueStatus = "Event data comes only from the signed Achievement Labs catalog (and any imported packs); it loads at startup and on each check.";
     public bool CanRefreshEventCatalogue => !eventRefreshRunning && !eventCatalogRefreshRunning;
     public async Task ImportEventPackAsync(string path)
     {
@@ -32,7 +32,7 @@ public sealed partial class DesktopModel
     {
         if (eventCatalogRefreshRunning || eventRefreshRunning || OfflineChecks) return;
         eventCatalogRefreshRunning = true; Changed(nameof(CanRefreshEventCatalogue));
-        EventCatalogueStatus = "Checking the official repository for event mapping/status updates…";
+        EventCatalogueStatus = "Checking the signed event catalog for mapping/status updates…";
         try {
 #if LABS_UPDATE_TESTING
             using var http = UpdateTestTransport.CreateClient();
@@ -50,7 +50,7 @@ public sealed partial class DesktopModel
             RefreshLibrarySupport();
             if (!QueueActive && !busy) await RefreshSelectedEventSupportAsync();
         } catch (OperationCanceledException) { }
-        catch { EventCatalogueStatus = "Could not check upstream event data. Existing mappings retained."; }
+        catch { EventCatalogueStatus = "Could not check the signed event catalog. Existing verified data retained."; }
         finally { eventCatalogRefreshRunning = false; Changed(nameof(CanRefreshEventCatalogue)); }
     }
     private bool dlcRefreshRunning;
