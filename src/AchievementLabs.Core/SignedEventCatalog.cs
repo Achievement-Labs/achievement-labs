@@ -52,7 +52,8 @@ public sealed class SignedEventCatalog
     // Removed: an accepted manifest later dropped the title. It stays disabled.
     // FromManifest: revision of the signed manifest that vouches for this title's revision, sha256 and size.
     // Stats: the bundle's optional "stats" object (the title's Stats.json entry), null when the catalog publishes none.
-    internal sealed record Title(string Id, int Revision, string Sha256, string? FileName, bool Enabled, JObject Block, string Template, bool Removed = false, int FromManifest = 0, JObject? Stats = null);
+    // StatOnly: a bundle with "data": null that carries only Stats editor data. It is never an event/support title.
+    internal sealed record Title(string Id, int Revision, string Sha256, string? FileName, bool Enabled, JObject Block, string Template, bool Removed = false, int FromManifest = 0, JObject? Stats = null, bool StatOnly = false);
     private sealed record Failure(string Sha256, string Error);
     // Listed: every title id that appeared in an accepted manifest; ids later dropped become removed tombstones.
     private sealed record Snapshot(int ManifestRevision, string Commit, DateTime CheckedUtc, Dictionary<string, Title> Cached, Dictionary<string, Failure> Failures,
@@ -173,9 +174,17 @@ public sealed class SignedEventCatalog
         if (Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() != entry.Sha256) throw new InvalidDataException("Title sha256 mismatch.");
         var bundle = Parse(new UTF8Encoding(false, true).GetString(bytes).TrimStart('﻿'));
         if ((string?)bundle["titleId"] != id || (int?)bundle["revision"] != entry.Revision) throw new InvalidDataException("Title identity or revision mismatch.");
-        var block = bundle["data"] as JObject ?? throw new InvalidDataException("Title data is missing.");
         var template = bundle["template"]?.Type == JTokenType.String ? (string)bundle["template"]! : throw new InvalidDataException("Title template is missing.");
         if (bundle["stats"] is { } stats && stats.Type is not (JTokenType.Object or JTokenType.Null)) throw new InvalidDataException("Invalid title stats.");
+        if (bundle.TryGetValue("data", out var data) && data.Type == JTokenType.Null)
+        {
+            // Stat-only title: valid only with a stats object and a non-empty template. Never carries event mappings.
+            if (bundle["stats"] is not JObject statOnly) throw new InvalidDataException("Stat-only title has no stats.");
+            if (string.IsNullOrWhiteSpace(template)) throw new InvalidDataException("Stat-only title template is empty.");
+            return new(id, entry.Revision, entry.Sha256, entry.Path![7..], true, new JObject { ["Enabled"] = false, ["FullySupported"] = false, ["Achievements"] = new JObject() },
+                template, FromManifest: fromManifest, Stats: statOnly, StatOnly: true);
+        }
+        var block = data as JObject ?? throw new InvalidDataException("Title data is missing.");
         EventCatalogSchema.ValidateTitle(block);
         if ((bool?)block["Enabled"] == false) throw new InvalidDataException("Enabled title bundle carries a disabled block.");
         if (validate) UpstreamEventCatalogue.ValidateAsync(id, block, template, CancellationToken.None, officialCatalog: true).GetAwaiter().GetResult();
@@ -184,14 +193,15 @@ public sealed class SignedEventCatalog
 
     internal Title? Cached(string id) => Volatile.Read(ref current).Cached.GetValueOrDefault(id);
     public string? LastError(string id) => Volatile.Read(ref current).Failures.GetValueOrDefault(id)?.Error;
-    public string[] KnownTitleIds => Volatile.Read(ref current).Cached.Keys.ToArray();
+    /// <summary>Event (non stat-only) title ids, including disabled and removed ones.</summary>
+    public string[] KnownTitleIds => Volatile.Read(ref current).Cached.Where(p => !p.Value.StatOnly).Select(p => p.Key).ToArray();
     public string[] FailedTitleIds => Volatile.Read(ref current).Failures.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
-    /// <summary>The verified signed-catalog title (last good version on per-title failure), or null when unknown.</summary>
-    internal Title? Effective(string id) => Cached(id);
-    /// <summary>Stat definitions and template from the verified title bundle; null when the title is unknown, disabled or has no stats.</summary>
+    /// <summary>The verified signed-catalog event title (last good version on per-title failure), or null when unknown or stat-only.</summary>
+    internal Title? Effective(string id) => Cached(id) is { StatOnly: false } t ? t : null;
+    /// <summary>Stat definitions and template from the verified title bundle (event or stat-only); null when unknown, disabled or without stats.</summary>
     public CatalogStatData? StatData(string id) =>
-        Effective(id) is { Enabled: true, Removed: false, Stats: { } stats } t ? new((JObject)stats.DeepClone(), t.Template) : null;
+        Cached(id) is { Enabled: true, Removed: false, Stats: { } stats } t ? new((JObject)stats.DeepClone(), t.Template) : null;
 
     internal PublicCatalogClient.Title[] DiscoveryTitles() => KnownTitleIds.Select(Effective)
         .OfType<Title>().Where(t => t.Enabled && !t.Removed).Select(t =>
@@ -301,7 +311,8 @@ public sealed class SignedEventCatalog
             var inManifest = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
             var listed = new HashSet<string>(previous.Listed, StringComparer.Ordinal); listed.UnionWith(inManifest);
             foreach (var gone in listed.Where(id => !inManifest.Contains(id) && !reserved.Contains(id)))
-                cached[gone] = Disabled(gone, previous.Cached.GetValueOrDefault(gone)?.Revision ?? 0) with { Removed = true, FromManifest = revision };
+                cached[gone] = Disabled(gone, previous.Cached.GetValueOrDefault(gone)?.Revision ?? 0) with { Removed = true, FromManifest = revision,
+                    StatOnly = previous.Cached.GetValueOrDefault(gone)?.StatOnly == true }; // a dropped stat-only title stays out of event support
             var next = new Snapshot(revision, (string?)manifest["commit"] ?? "", DateTime.UtcNow, cached, failures, listed, manifestBytes);
             Directory.CreateDirectory(ManifestFolder);
             await WriteAtomicAsync(ManifestPath(revision) + ".sig", Encoding.ASCII.GetBytes(signature), ct).ConfigureAwait(false);

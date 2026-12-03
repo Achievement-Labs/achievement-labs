@@ -206,6 +206,32 @@ public static class SignedEventCatalogTests
                 Assert(other.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Rejected, "Non-P-256 key rejected");
             }
 
+            // Stat-only titles ("data": null + stats object + non-empty template): served to the Stats editor only.
+            static byte[] StatOnly(string id, int revision, JToken? stats, string? template) { var b = new JObject { ["titleId"] = id, ["revision"] = revision, ["data"] = null, ["stats"] = stats };
+                if (template != null) b["template"] = template; return Encoding.UTF8.GetBytes(b.ToString()); }
+            var statStats = JObject.Parse("{\"Stats\":{\"S\":{\"Type\":\"Integer\"}},\"StatsMode\":\"Event\"}");
+            var statCache = Path.Combine(dir, "statonly");
+            var statCatalog = new SignedEventCatalog(statCache, [], pem);
+            Publish(server, key, Catalog(70, ("601", 70, StatOnly("601", 70, statStats, Template("601"))), ("602", 70, StatOnly("602", 70, null, Template("602"))),
+                ("603", 70, StatOnly("603", 70, statStats, null)), ("605", 70, StatOnly("605", 70, statStats, "  ")), ("604", 70, Bundle("604", 70, "e"))));
+            Assert(statCatalog.RefreshAsync(http, true).GetAwaiter().GetResult() == CatalogRefreshOutcome.Applied, "Catalog with stat-only titles applies");
+            Assert(statCatalog.StatData("601") is { } so && JToken.DeepEquals(so.Stats, statStats) && so.Template == Template("601"), "Stat-only bundle accepted and serves stats/template");
+            Assert(!statCatalog.LibrarySupport().ContainsKey("601") && !statCatalog.KnownTitleIds.Contains("601"), "Stat-only title is not supported or discoverable");
+            Assert(statCatalog.LastError("602") != null && statCatalog.LastError("603") != null && statCatalog.LastError("605") != null
+                && statCatalog.StatData("602") == null && statCatalog.StatData("603") == null && Achievement(statCatalog, "604") == "e", "Malformed stat-only bundles rejected without affecting others");
+            bool statOnlyBlocked = false; try { statCatalog.PayloadsAsync("601", "1", "0", default).GetAwaiter().GetResult(); } catch (InvalidOperationException) { statOnlyBlocked = true; }
+            Assert(statOnlyBlocked, "Stat-only title never produces event payloads");
+            Assert(new SignedEventCatalog(statCache, [], pem).StatData("601") != null, "Stat-only title survives restart from the verified cache");
+            using (var statClient = new EventCatalogClient(statCatalog, Path.Combine(dir, "statonly-packs")))
+            {
+                Assert(statClient.CatalogStats("601") != null && statClient.OfficialTitles().All(t => t.TitleId != "601") && statClient.TitleCatalogStatus("601") == null
+                    && (statClient.GetCatalogAsync(default).GetAwaiter().GetResult() is var st && !st.TitleIds.Contains("601") && !(st.TestingTitleIds ?? []).Contains("601")), "Client never counts a stat-only title as supported");
+                var statPack = new JObject { ["schemaVersion"] = 1, ["titles"] = new JObject { ["601"] = new JObject { ["template"] = Template("601"),
+                    ["recipes"] = new JObject { ["recipes"] = new JObject { ["1"] = new JArray { new JArray { new JObject { ["target"] = "REPLACEACH", ["value"] = "packed" } } } } } } } };
+                Assert(statClient.ImportEventPackAsync(statPack.ToString(), default).GetAwaiter().GetResult() == 1, "Custom pack imports for a stat-only title");
+                Assert(statClient.GetLibrarySupport()["601"].CatalogSource == "custom" && ClientAchievement(statClient, "601") == "packed" && statClient.CatalogStats("601") != null, "Custom pack provides events for a stat-only title; catalog stats still served");
+            }
+
             // End to end through EventCatalogClient: no event data until the signed catalog loads, then catalog-only data.
             var clientRoot = Path.Combine(dir, "client");
             var clientSigned = new SignedEventCatalog(Path.Combine(clientRoot, "signed"), ["345903534"], pem);
@@ -261,6 +287,6 @@ public static class SignedEventCatalogTests
             Assert(ClientAchievement(client, "504") == "c60", "Official title retains its signed mapping");
         }
         finally { Directory.Delete(dir, true); }
-        Console.WriteLine("PASS: signed catalog: empty start, per-title isolation, signature, rollback, sha mismatch, no-op refresh, refresh during queue, unreachable retention, never-cached tombstones, signed cache authority, revision scale, P-256 OID, client end-to-end, checkpoint reset, offline retention, official discovery and custom precedence.");
+        Console.WriteLine("PASS: signed catalog: empty start, stat-only titles, per-title isolation, signature, rollback, sha mismatch, no-op refresh, refresh during queue, unreachable retention, never-cached tombstones, signed cache authority, revision scale, P-256 OID, client end-to-end, checkpoint reset, offline retention, official discovery and custom precedence.");
     }
 }
