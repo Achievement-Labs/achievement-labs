@@ -92,7 +92,7 @@ namespace AchievementLabs.Desktop.Workflows
             var path = AchievementLabs.Core.EventCatalogFileLocator.Find(account.EventsDirectory, TitleId, TitleId + ".json");
             return path != null ? File.ReadAllText(path) : CatalogStatData()?.Template;
         }
-        public const string NoCatalogStatsMessage = "No stat definitions in the catalog for this title.";
+        public const string NoCatalogStatsMessage = "Not Supported · no stat definitions in the catalog for this title.";
         private AchievementLabs.Core.CatalogStatData? CatalogStatData()
         {
             try { return account.CatalogStats?.Invoke(TitleId); }
