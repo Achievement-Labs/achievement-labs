@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Achievement-Labs/achievement-labs-mobile
-          ref: 2d2d86e3815eebf76f41955532c12a1a0c010eea
+          ref: 4751bd5bae8724d1bd0203cbb72da236f5a84599
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
