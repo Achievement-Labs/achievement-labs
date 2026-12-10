@@ -12,8 +12,6 @@ public partial class MainWindow
     private OverlayWindow? overlay;
     private OverlayLaunchHint? overlayHint;
     private TrayIcon? overlayTray;
-    private NativeMenuItem? trayPerformance;
-    private OverlayPerformanceMonitor? overlayPerformance;
     private readonly DispatcherTimer overlayGameTimer = new() { Interval = TimeSpan.FromSeconds(20) };
     private bool checkingGame, gameBaselineReady, hiddenToTray;
     private bool resumeEventCatalogue, resumeDlcCatalogue;
@@ -39,7 +37,6 @@ public partial class MainWindow
             overlayHint?.Close();
             overlayHotkey?.Dispose();
             overlay?.Close();
-            overlayPerformance?.Dispose();
             overlayTray?.Dispose();
         };
     }
@@ -65,18 +62,11 @@ public partial class MainWindow
         restore.Click += (_, _) => RestoreFromTray();
         var openOverlay = new NativeMenuItem { Header = "Open overlay (Alt+U)" };
         openOverlay.Click += (_, _) => ToggleOverlay();
-        trayPerformance = new NativeMenuItem { Header = "No tray samples yet", IsEnabled = false };
         var exit = new NativeMenuItem { Header = "Exit Achievement Labs" };
         exit.Click += (_, _) => Close();
-        overlayTray.Menu = new NativeMenu { restore, openOverlay, new NativeMenuItemSeparator(), trayPerformance, new NativeMenuItemSeparator(), exit };
+        overlayTray.Menu = new NativeMenu { restore, openOverlay, new NativeMenuItemSeparator(), exit };
         overlayTray.Clicked += (_, _) => RestoreFromTray();
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { overlayTray });
-        overlayPerformance = new OverlayPerformanceMonitor();
-        overlayPerformance.Sampled += () =>
-        {
-            if (trayPerformance != null) trayPerformance.Header = overlayPerformance.Latest;
-            if (overlayTray != null) overlayTray.ToolTipText = "Achievement Labs · " + overlayPerformance.Latest;
-        };
         PropertyChanged += (_, e) =>
         {
             if (e.Property != WindowStateProperty) return;
@@ -114,14 +104,12 @@ public partial class MainWindow
         WindowState = WindowState.Minimized;
         ShowInTaskbar = false;
         Hide();
-        overlayPerformance?.Start();
     }
 
     private void RestoreFromTray()
     {
         if (!hiddenToTray) { Activate(); return; }
         overlay?.HideOverlay();
-        overlayPerformance?.Stop();
         hiddenToTray = false;
         if (resumeEventCatalogue) eventCatalogueTimer.Start();
         if (resumeDlcCatalogue) dlcCatalogueTimer.Start();

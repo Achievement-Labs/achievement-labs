@@ -10,7 +10,6 @@ public sealed partial class DesktopModel
     public bool AutoMaximize { get => autoMaximize; set { autoMaximize = value; Changed(); } }
     public bool OverlayTrayMode { get => overlayTrayMode; set { overlayTrayMode = value; Changed(); } }
     public bool ShowOverlayLaunchHint { get => showOverlayLaunchHint; set { showOverlayLaunchHint = value; Changed(); } }
-    public string OverlayPerformancePath => AchievementLabsPaths.LocalFile("overlay-performance.csv");
     private bool regionOverride, mintAccent, fakeSignature, privacyMode, autoSpoof, autoLaunch, launchHidden;
     public bool FakeSignature { get => fakeSignature; set { fakeSignature = value; queueAccount.Settings.FakeSignatureEnabled = value; Changed(); } }
     public bool PrivacyMode { get => privacyMode; set { privacyMode = value; Changed(); Changed(nameof(ProfileName)); Changed(nameof(ProfileImageUrl)); Changed(nameof(AccountSummary)); } }
