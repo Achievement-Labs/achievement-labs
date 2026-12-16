@@ -1,6 +1,6 @@
 # Event title catalogue
 
-598 titles: **373 Supported**, **93 Partially Supported**, **132 Testing**, **0 Coming Soon**. This is the author-maintained catalogue included in the next release and synchronized to the hosted catalogue.
+599 titles: **377 Supported**, **90 Partially Supported**, **132 Testing**, **0 Coming Soon**. This is the author-maintained catalogue included in the next release and synchronized to the hosted catalogue.
 
 Classifications follow the author’s data. Mapped counts describe recipes, not the full achievement list. Xbox 360, GFWL and Steam use separate workflows.
 
@@ -312,8 +312,8 @@ Classifications follow the author’s data. Mapped counts describe recipes, not 
 | Fruit Ninja Kinect 2 | Xbox One, Xbox Series X\|S | `2054354492` | 30 | Partially Supported | [2054354492.json](2054354492/2054354492.json) |
 | Game of Thrones - Episode 1: Iron from Ice | Xbox One, Xbox Series X\|S | `1856172970` | 48 | Supported | [1856172970.json](1856172970/1856172970.json) |
 | Gears of War 4 | Windows PC, Xbox One, Xbox Series X\|S | `552499398` | 164 | Partially Supported | [552499398.json](552499398/552499398.json) |
-| Gears of War: Ultimate Edition | Xbox One, Xbox Series X\|S | `1475571605` | 56 | Partially Supported | [1475571605.json](1475571605/1475571605.json) |
-| Gears of War: Ultimate Edition for Windows 10 | Windows PC | `1751973977` | 56 | Partially Supported | [1751973977.json](1751973977/1751973977.json) |
+| Gears of War: Ultimate Edition | Xbox One, Xbox Series X\|S | `1475571605` | 56 | Supported | [1475571605.json](1475571605/1475571605.json) |
+| Gears of War: Ultimate Edition for Windows 10 | Windows PC | `1751973977` | 56 | Supported | [1751973977.json](1751973977/1751973977.json) |
 | Geometry Wars™ 3: Dimensions Evolved | Xbox One, Xbox Series X\|S | `945174237` | 30 | Partially Supported | [945174237.json](945174237/945174237.json) |
 | Gigantic | Windows PC | `571417442` | 26 | Supported | [571417442.json](571417442/571417442.json) |
 | Gimme Five | Windows PC, Mobile | `456990021` | 50 | Supported | [456990021.json](456990021/456990021.json) |
@@ -461,7 +461,7 @@ Classifications follow the author’s data. Mapped counts describe recipes, not 
 | Project Spark | Xbox One, Xbox Series X\|S | `1624350228` | 137 | Partially Supported | [1624350228.json](1624350228/1624350228.json) |
 | PROTOTYPE 2 | Xbox One, Xbox Series X\|S | `1935747145` | 43 | Partially Supported | [1935747145.json](1935747145/1935747145.json) |
 | PUBG: BATTLEGROUNDS | Xbox One, Xbox Series X\|S | `950328474` | 37 | Testing | [950328474.json](950328474/950328474.json) |
-| Quantum Break | Windows PC | `333628240` | 0 | Partially Supported | [333628240.json](333628240/333628240.json) |
+| Quantum Break | Windows PC | `333628240` | 15 | Supported | [333628240.json](333628240/333628240.json) |
 | R.B.I. Baseball 14 | Xbox One, Xbox Series X\|S | `137470980` | 16 | Partially Supported | [137470980.json](137470980/137470980.json) |
 | R.B.I. Baseball 15 | Xbox One, Xbox Series X\|S | `1412270296` | 19 | Partially Supported | [1412270296.json](1412270296/1412270296.json) |
 | R.B.I. Baseball 16 | Xbox One, Xbox Series X\|S | `562694050` | 19 | Supported | [562694050.json](562694050/562694050.json) |
@@ -517,6 +517,7 @@ Classifications follow the author’s data. Mapped counts describe recipes, not 
 | STEEP | Xbox One, Xbox Series X\|S | `265691378` | 47 | Testing | [265691378.json](265691378/265691378.json) |
 | STEINS;GATE 0 | Xbox One, Xbox Series X\|S | `441478569` | 28 | Testing | [441478569.json](441478569/441478569.json) |
 | SUBJECT 13 | Windows PC, Xbox One, Xbox Series X\|S | `208741763` | 13 | Supported | [208741763.json](208741763/208741763.json) |
+| Subnautica | Windows PC, Xbox One, Xbox Series X\|S | `945909358` | 17 | Supported | [945909358.json](945909358/945909358.json) |
 | Sunset Overdrive | Xbox One, Xbox Series X\|S | `1579532320` | 88 | Testing | [1579532320.json](1579532320/1579532320.json) |
 | Super Night Riders | Xbox One, Xbox Series X\|S | `900300132` | 20 | Supported | [900300132.json](900300132/900300132.json) |
 | SUPERHOT | Xbox One, Xbox Series X\|S | `240091546` | 25 | Testing | [240091546.json](240091546/240091546.json) |

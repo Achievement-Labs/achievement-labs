@@ -7,8 +7,7 @@
       "XboxSeries"
     ],
     "ServiceConfigId": "8e4a0100-1d0e-4885-b99e-7f3f57f36f95",
-    "FullySupported": false,
-    "PartiallySupported": true,
+    "FullySupported": true,
     "Enabled": true,
     "Achievements": {
       "1": {
@@ -28,6 +27,91 @@
             "Target": "REPLACEDATA",
             "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"1\"}}}"
           }
+        },
+        "Request2": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{\"ActionId\":4,\"ResultType\":4,\"Result\":4}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":20,\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":4,\"Result\":1}}}"
+          }
+        },
+        "Request3": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"1\"}}}"
+          }
+        },
+        "Request4": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"46\"}}}"
+          }
+        },
+        "Request5": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"46\"}}}"
+          }
+        },
+        "Request6": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"1\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"1\"}}}"
+          }
         }
       },
       "2": {
@@ -46,6 +130,91 @@
             "ReplacementType": "Replace",
             "Target": "REPLACEDATA",
             "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"2\"}}}"
+          }
+        },
+        "Request2": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{\"ActionId\":4,\"ResultType\":4,\"Result\":4}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":20,\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":4,\"Result\":2}}}"
+          }
+        },
+        "Request3": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"2\"}}}"
+          }
+        },
+        "Request4": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"43\"}}}"
+          }
+        },
+        "Request5": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"43\"}}}"
+          }
+        },
+        "Request6": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"1\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"2\"}}}"
           }
         }
       },
@@ -959,6 +1128,91 @@
             "Target": "REPLACEDATA",
             "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"51\"}}}"
           }
+        },
+        "Request2": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{\"ActionId\":4,\"ResultType\":4,\"Result\":4}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":20,\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":4,\"Result\":51}}}"
+          }
+        },
+        "Request3": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"51\"}}}"
+          }
+        },
+        "Request4": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"50\"}}}"
+          }
+        },
+        "Request5": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"50\"}}}"
+          }
+        },
+        "Request6": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"1\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"51\"}}}"
+          }
         }
       },
       "52": {
@@ -977,6 +1231,108 @@
             "ReplacementType": "Replace",
             "Target": "REPLACEDATA",
             "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"52\"}}}"
+          }
+        },
+        "Request2": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{\"ActionId\":4,\"ResultType\":4,\"Result\":4}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":20,\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":4,\"Result\":52}}}"
+          }
+        },
+        "Request3": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"52\"}}}"
+          }
+        },
+        "Request4": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"36\"}}}"
+          }
+        },
+        "Request5": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"36\"}}}"
+          }
+        },
+        "Request6": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"1\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"52\"}}}"
+          }
+        },
+        "Request7": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"1\",\"KillCount\":\"1\",\"KillTypeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"2\"}}}"
           }
         }
       },
@@ -1072,6 +1428,91 @@
             "ReplacementType": "Replace",
             "Target": "REPLACEDATA",
             "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"57\"}}}"
+          }
+        },
+        "Request2": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{\"ActionId\":4,\"ResultType\":4,\"Result\":4}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":20,\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":4,\"Result\":57}}}"
+          }
+        },
+        "Request3": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"57\"}}}"
+          }
+        },
+        "Request4": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"0\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"45\"}}}"
+          }
+        },
+        "Request5": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"ResultType\":\"4\",\"Result\":\"45\"}}}"
+          }
+        },
+        "Request6": {
+          "EventReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEEVENTNAME",
+            "Replacement": "WarGameStatAction"
+          },
+          "MetaDataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEMETADATA",
+            "Replacement": "{\"f\":{\"baseData\":{\"f\":{\"properties\":{\"f\":{}}}}},\"policies\":0}"
+          },
+          "DataReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACEDATA",
+            "Replacement": "{\"baseType\":\"Microsoft.XboxLive.InGame\",\"baseData\":{\"name\":\"WarGameStatAction\",\"serviceConfigId\":\"8e4a0100-1d0e-4885-b99e-7f3f57f36f95\",\"playerSessionId\":\"REPLACESESSIONGUID\",\"titleId\":\"1475571605\",\"userId\":\"REPLACEXUID\",\"ver\":1,\"properties\":{\"UserId\":\"REPLACEXUID\",\"ActionId\":\"20\",\"GameplayModeId\":\"1\",\"PointsScored\":\"0\",\"EnemyWeaponId\":\"0\",\"PlayerWeaponId\":\"0\",\"KillTypeId\":\"0\",\"DifficultyLevelId\":\"0\",\"LocationX\":\"0.000000\",\"LocationY\":\"0.000000\",\"LocationZ\":\"0.000000\",\"TeamId\":\"0\",\"PlayerRoleId\":\"0\",\"ResultType\":\"4\",\"Result\":\"57\"}}}"
           }
         }
       }

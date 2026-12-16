@@ -1,6 +1,6 @@
 # Complete event title catalog
 
-598 titles: **373 Supported**, **93 Partially Supported**, **132 Testing**, **0 Coming Soon**. This list covers event mappings; Xbox 360, GFWL, Steam, and other app tools use separate workflows.
+599 titles: **377 Supported**, **90 Partially Supported**, **132 Testing**, **0 Coming Soon**. This list covers event mappings; Xbox 360, GFWL, Steam, and other app tools use separate workflows.
 
 Supported classifications reflect the author’s corrections. Partially Supported titles have some confirmed working recipes but not all. Testing titles have leads but no confirmed unlocks; mapped counts do not indicate the game’s total achievements.
 
@@ -238,6 +238,8 @@ Supported classifications reflect the author’s corrections. Partially Supporte
 | Forza Motorsport 6: Apex | Windows PC | 981972052 | 24 |
 | FRU | Xbox One, Xbox Series X\|S | 1013213714 | 16 |
 | Game of Thrones - Episode 1: Iron from Ice | Xbox One, Xbox Series X\|S | 1856172970 | 48 |
+| Gears of War: Ultimate Edition | Xbox One, Xbox Series X\|S | 1475571605 | 56 |
+| Gears of War: Ultimate Edition for Windows 10 | Windows PC | 1751973977 | 56 |
 | Gigantic | Windows PC | 571417442 | 26 |
 | Gimme Five | Windows PC, Mobile | 456990021 | 50 |
 | Goat Simulator | Xbox One, Xbox Series X\|S | 791545701 | 85 |
@@ -311,6 +313,7 @@ Supported classifications reflect the author’s corrections. Partially Supporte
 | Project Cars | Xbox One, Xbox Series X\|S | 1907381044 | 45 |
 | Project CARS 2 | Xbox One, Xbox Series X\|S | 200732952 | 47 |
 | Project CARS 3 | Xbox One, Xbox Series X\|S | 572054432 | 61 |
+| Quantum Break | Windows PC | 333628240 | 15 |
 | R.B.I. Baseball 16 | Xbox One, Xbox Series X\|S | 562694050 | 19 |
 | R.B.I. Baseball 17 | Xbox One, Xbox Series X\|S | 811152542 | 11 |
 | ReCore | Windows PC, Xbox One, Xbox Series X\|S | 852431422 | 74 |
@@ -334,6 +337,7 @@ Supported classifications reflect the author’s corrections. Partially Supporte
 | STAR WARS Battlefront II | Xbox One, Xbox Series X\|S | 833960563 | 43 |
 | Stardew Valley | Xbox One, Xbox Series X\|S | 306230746 | 49 |
 | SUBJECT 13 | Windows PC, Xbox One, Xbox Series X\|S | 208741763 | 13 |
+| Subnautica | Windows PC, Xbox One, Xbox Series X\|S | 945909358 | 17 |
 | Super Night Riders | Xbox One, Xbox Series X\|S | 900300132 | 20 |
 | Supermarket Shriek | Windows PC, Xbox One, Xbox Series X\|S | 979032440 | 42 |
 | Surviving Mars | Xbox One, Xbox Series X\|S | 405775731 | 80 |
@@ -410,8 +414,6 @@ Supported classifications reflect the author’s corrections. Partially Supporte
 | Forza Motorsport 7 | Windows PC, Xbox One, Xbox Series X\|S | 1999574456 | 62 |
 | Fruit Ninja Kinect 2 | Xbox One, Xbox Series X\|S | 2054354492 | 30 |
 | Gears of War 4 | Windows PC, Xbox One, Xbox Series X\|S | 552499398 | 164 |
-| Gears of War: Ultimate Edition | Xbox One, Xbox Series X\|S | 1475571605 | 56 |
-| Gears of War: Ultimate Edition for Windows 10 | Windows PC | 1751973977 | 56 |
 | Geometry Wars™ 3: Dimensions Evolved | Xbox One, Xbox Series X\|S | 945174237 | 30 |
 | Grindstone | Xbox Series X\|S | 1863069160 | 48 |
 | Halo: Spartan Assault | Xbox One, Xbox Series X\|S | 682562723 | 30 |
@@ -445,7 +447,6 @@ Supported classifications reflect the author’s corrections. Partially Supporte
 | Pixel Piracy | Xbox One, Xbox Series X\|S | 819060983 | 12 |
 | Project Spark | Xbox One, Xbox Series X\|S | 1624350228 | 137 |
 | PROTOTYPE 2 | Xbox One, Xbox Series X\|S | 1935747145 | 43 |
-| Quantum Break | Windows PC | 333628240 | 0 |
 | R.B.I. Baseball 14 | Xbox One, Xbox Series X\|S | 137470980 | 16 |
 | R.B.I. Baseball 15 | Xbox One, Xbox Series X\|S | 1412270296 | 19 |
 | R.B.I. Baseball 18 | Xbox One, Xbox Series X\|S | 99185600 | 19 |
