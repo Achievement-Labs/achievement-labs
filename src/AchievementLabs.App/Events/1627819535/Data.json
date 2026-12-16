@@ -43,7 +43,21 @@
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "MostlyFleshandSteel"
+            "Replacement": "FleshAndSteel"
+          }
+        },
+        "Request2": {
+          "CriteriaReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "eAchievement_FleshAndSteel"
+          }
+        },
+        "Request3": {
+          "CriteriaReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "Fleshandsteel"
           }
         }
       },
@@ -88,7 +102,28 @@
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "Manipulator"
+            "Replacement": "Corruptor"
+          }
+        },
+        "Request2": {
+          "CriteriaReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "Profiteer"
+          }
+        },
+        "Request3": {
+          "CriteriaReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "eAchievement_Corruptor"
+          }
+        },
+        "Request4": {
+          "CriteriaReplacement": {
+            "ReplacementType": "Replace",
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "eAchievement_Profiteer"
           }
         }
       },
@@ -192,106 +227,28 @@
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "SokolovPaintings"
+            "Replacement": "Profiteer"
           }
         },
         "Request4": {
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "SokolovPaintingsFound"
+            "Replacement": "Corruptor"
           }
         },
         "Request5": {
-          "EventNameReplacement": {
+          "CriteriaReplacement": {
             "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "MissionStat"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"statName\": \"Sokolov Paintings Found\", \"statValue\": 11, \"maxValue\": 11, \"sectionName\": \"Twk_MissionStats_Base\""
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "WallOfDarkness"
           }
         },
         "Request6": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "MissionStat"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"statName\": \"Sokolov Paintings Found\", \"statValue\": 11, \"maxValue\": 11, \"sectionName\": \"Twk_M2_GoldenCat\""
-          }
-        },
-        "Request7": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "MissionStat"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"statName\": \"Robbed the Art Dealer's Safe\", \"statValue\": true, \"sectionName\": \"Twk_M2_GoldenCat\""
-          }
-        },
-        "Request8": {
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "PaintingThieves"
-          }
-        },
-        "Request9": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "Soiree_PaintingThieves_Completed"
-          }
-        },
-        "Request10": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "Get_ArtDealers"
-          }
-        },
-        "Request11": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "ArtDealers"
-          }
-        },
-        "Request12": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "SokolovsPaintings"
-          }
-        },
-        "Request13": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "AllSokolovPaintings"
-          }
-        },
-        "Request14": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "SokolovPaintingCollection"
-          }
-        },
-        "Request15": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "SokolovPaintingCollector"
+            "Replacement": "WallofDarkness"
           }
         }
       },
@@ -649,133 +606,27 @@
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
             "Replacement": "DLC05ByMyHandAlone"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
           }
         },
         "Request2": {
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "DLC05MyHandAlone"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
+            "Replacement": "DLC05ByMyHandOnly"
           }
         },
         "Request3": {
-          "EventNameReplacement": {
+          "CriteriaReplacement": {
             "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 30000, \"TrialName\": \"Arena\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "DLC05_ByMyHandOnly"
           }
         },
         "Request4": {
-          "EventNameReplacement": {
+          "CriteriaReplacement": {
             "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 1, \"Score\": 30000, \"TrialName\": \"Arena\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
-          }
-        },
-        "Request5": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 30000, \"TrialName\": \"DDCL_Arena\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
-          }
-        },
-        "Request6": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 30000, \"TrialName\": \"BackAlleyBrawl\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
-          }
-        },
-        "Request7": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "CityTrialStars"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"Amount\": 3"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"Amount\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "ByMyHandOnly"
           }
         }
       },
@@ -812,165 +663,27 @@
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
             "Replacement": "DLC05TimeManagement"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
           }
         },
         "Request2": {
-          "EventNameReplacement": {
+          "CriteriaReplacement": {
             "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 30000, \"TrialName\": \"BendTimeMassacre\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "DLC05TimeManager"
           }
         },
         "Request3": {
-          "EventNameReplacement": {
+          "CriteriaReplacement": {
             "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 30000, \"TrialName\": \"ChainKill\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "DLC05_TimeManager"
           }
         },
         "Request4": {
-          "EventNameReplacement": {
+          "CriteriaReplacement": {
             "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 30000, \"TrialName\": \"DDCL_BendTimeMassacre\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
-          }
-        },
-        "Request5": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 30000, \"TrialName\": \"DDCL_ChainKill\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
-          }
-        },
-        "Request6": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 60000, \"TrialName\": \"Global\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
-          }
-        },
-        "Request7": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "DunwallTrial"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"ExpertMode\": 0, \"Score\": 60000, \"TrialName\": \"GlobalNormalPlusExpert\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"ExpertMode\": 4,\r\n                                \"Score\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
-          }
-        },
-        "Request8": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "CityTrialStars"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"Amount\": 6"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          },
-          "MetadataSchemaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },",
-            "Replacement": "\"metadata\": {\r\n            \"f\": {\r\n                \"baseData\": {\r\n                    \"f\": {\r\n                        \"properties\": {\r\n                            \"f\": {\r\n                                \"Amount\": 4\r\n                            }\r\n                        },\r\n                        \"ver\": 2\r\n                    }\r\n                }\r\n            },\r\n            \"privTags\": 33554432,\r\n            \"policies\": 0\r\n        },"
+            "Target": "REPLACECCRITERADDEPC",
+            "Replacement": "TimeManager"
           }
         }
       },
@@ -1106,110 +819,27 @@
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
             "Replacement": "DLC07AllComeToRuin"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
           }
         },
         "Request2": {
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "DLC07HighChaos"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
+            "Replacement": "DLC07Judgment"
           }
         },
         "Request3": {
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "DLC07BrigmoreHighChaos"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
+            "Replacement": "DLC07_Judgment"
           }
         },
         "Request4": {
           "CriteriaReplacement": {
             "ReplacementType": "Replace",
             "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "DLC07CompleteHighChaos"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          }
-        },
-        "Request5": {
-          "CriteriaReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "REPLACECCRITERADDEPC",
-            "Replacement": "DLC07AllComeToRuinHighChaos"
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          }
-        },
-        "Request6": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "MissionStat"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"statName\": \"Overall Chaos (Current Total)\", \"statValue\": 1, \"maxValue\": 1, \"sectionName\": \"DLC07_M05Stat\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          }
-        },
-        "Request7": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "MissionStat"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"statName\": \"Overall Chaos (Current Total)\", \"statValue\": 1, \"maxValue\": 1, \"sectionName\": \"DLC07_MissionStats_Base\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
-          }
-        },
-        "Request8": {
-          "EventNameReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "AchievementShouldUnlock",
-            "Replacement": "MissionStat"
-          },
-          "PropertiesReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"AchievementName\": \"REPLACECCRITERADDEPC\"",
-            "Replacement": "\"statName\": \"Hostiles Killed\", \"statValue\": 50, \"maxValue\": 50, \"sectionName\": \"DLC07_M05Stat\""
-          },
-          "DlcAppAsIdReplacement": {
-            "ReplacementType": "Replace",
-            "Target": "\"asId\": 778",
-            "Replacement": "\"asId\": 11858"
+            "Replacement": "Judgment"
           }
         }
       },
