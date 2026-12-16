@@ -10,8 +10,8 @@ static async Task Reject(Func<Task> action, string message)
 static JObject Block() => JObject.Parse("""{"Enabled":true,"FullySupported":false,"Achievements":{"1":{"Request1":{"Id":{"ReplacementType":"Replace","Target":"REPLACEACH","Replacement":"1"}},"Request2":{"Id":{"ReplacementType":"Replace","Target":"REPLACEACH","Replacement":"2"}}}}}""");
 static string Template(string id) => """{"name":"Microsoft.XboxLive.TID.Test","data":{"baseData":{"titleId":"ID","name":"Test","serviceConfigId":"11111111-2222-3333-4444-555555555555","userId":"REPLACEXUID","achievement":REPLACEACH}}}""".Replace("TID", "T" + id).Replace("\"ID\"", "\"" + id + "\"");
 if (args is ["--profile-catalog"]) { CatalogPerformanceChecks.Run(); return; }
-if (args is ["--repeat-catalog", var repeatDirectory]) {
-    var catalog = new EventCatalog(repeatDirectory);
+if (args is ["--loop-catalog", var loopDirectory]) {
+    var catalog = new EventCatalog(loopDirectory);
     var index = await catalog.ReadIndexAsync();
     var recipes = 0; var sends = 0;
     foreach (var title in index.Properties().Where(p => p.Name.Length <= 10 && uint.TryParse(p.Name, out _))) {
@@ -21,7 +21,7 @@ if (args is ["--repeat-catalog", var repeatDirectory]) {
             recipes++;
         }
     }
-    Console.WriteLine($"PASS: {recipes} affected PR recipes rendered through the strict desktop parser ({sends} payloads). No live requests.");
+    Console.WriteLine($"PASS: {recipes} catalog recipes rendered through the strict desktop parser ({sends} payloads). No live requests.");
     return;
 }
 if (args is ["--reported-mappings", var eventsDirectory]) { await ReportedMappingChecks.RunAsync(eventsDirectory); return; }
@@ -49,26 +49,22 @@ try
     var oldBodies = await legacy.BuildPayloadsAsync("7", "1", "0", DateTime.UnixEpoch);
     var newBodies = await indexed.BuildPayloadsAsync("7", "1", "0", DateTime.UnixEpoch);
     Check(oldBodies.SequenceEqual(newBodies) && newBodies.Count == 2, "Ordered multi-request payloads survive migration");
-    var repeatDir = Path.Combine(temporary, "repeat"); Directory.CreateDirectory(Path.Combine(repeatDir, "7"));
-    var repeatBlock = Block();
-    var repeatEntry = (JObject)repeatBlock["Achievements"]!["1"]!;
-    repeatEntry.Remove("Request2");
-    ((JObject)repeatEntry["Request1"]!)["Repeat"] = new JObject { ["ReplacementType"] = "Repeat", ["Count"] = 1323 };
-    await File.WriteAllTextAsync(Path.Combine(repeatDir, "index.json"),
+    var loopDir = Path.Combine(temporary, "loop"); Directory.CreateDirectory(Path.Combine(loopDir, "7"));
+    var loopBlock = JObject.Parse("""{"Enabled":true,"FullySupported":false,"Achievements":{"1":{"Id":{"ReplacementType":"Replace","Target":"REPLACEACH","Replacement":"1"},"Loop":1323}}}""");
+    await File.WriteAllTextAsync(Path.Combine(loopDir, "index.json"),
         new JObject { ["7"] = new JObject { ["Enabled"] = true, ["FullySupported"] = false }, ["SupportedTitleIDs"] = new JArray("7") }.ToString());
-    await File.WriteAllTextAsync(Path.Combine(repeatDir, "7", "Data.json"),
-        new JObject { ["7"] = repeatBlock, ["SupportedTitleIDs"] = new JArray("7") }.ToString());
-    await File.WriteAllTextAsync(Path.Combine(repeatDir, "7", "7.json"),
+    await File.WriteAllTextAsync(Path.Combine(loopDir, "7", "Data.json"),
+        new JObject { ["7"] = loopBlock, ["SupportedTitleIDs"] = new JArray("7") }.ToString());
+    await File.WriteAllTextAsync(Path.Combine(loopDir, "7", "7.json"),
         Template("7").Replace("REPLACEACH", "REPLACEACH,\"seq\":REPLACESEQ"));
-    Check((await new EventCatalog(repeatDir).ReadTitleAsync("7"))["Achievements"] is JObject,
-        "Repeat operation passes the strict title schema");
-    var repeated = await new EventCatalog(repeatDir).BuildPayloadsAsync("7", "1", "0", DateTime.UnixEpoch);
-    Check(repeated.Count == 1323 && repeated.Select(body => (long)JObject.Parse(body)["data"]!["baseData"]!["seq"]!).Distinct().Count() == 1323,
-        "Repeat Count means total sends with a fresh sequence per send");
-    ((JObject)repeatEntry["Request1"]!)["Repeat"]!["Count"] = 0;
-    await File.WriteAllTextAsync(Path.Combine(repeatDir, "7", "Data.json"),
-        new JObject { ["7"] = repeatBlock, ["SupportedTitleIDs"] = new JArray("7") }.ToString());
-    await Reject(async () => { await new EventCatalog(repeatDir).ReadTitleAsync("7"); }, "Invalid Repeat Count");
+    Check((await new EventCatalog(loopDir).ReadTitleAsync("7"))["Achievements"] is JObject, "Top-level Loop passes the strict title schema");
+    var looped = await new EventCatalog(loopDir).BuildPayloadsAsync("7", "1", "0", DateTime.UnixEpoch);
+    Check(looped.Count == 1323 && looped.Select(body => (long)JObject.Parse(body)["data"]!["baseData"]!["seq"]!).Distinct().Count() == 1323,
+        "Loop means total sends with a fresh sequence per send");
+    loopBlock["Achievements"]!["1"]!["Loop"] = 0;
+    await File.WriteAllTextAsync(Path.Combine(loopDir, "7", "Data.json"),
+        new JObject { ["7"] = loopBlock, ["SupportedTitleIDs"] = new JArray("7") }.ToString());
+    await Reject(async () => { await new EventCatalog(loopDir).ReadTitleAsync("7"); }, "Invalid Loop count");
     await File.WriteAllTextAsync(Path.Combine(flat, "Data.json"), new JObject { ["SupportedTitleIDs"] = new JArray("7"), ["7"] = block.DeepClone() }.ToString());
     Check(!(await CatalogInspector.InspectAsync(flat)).SupportedLast, "Inspector reports legacy ordering errors without throwing");
     // A missing unrelated title file must not prevent reading or using a valid selected title.
