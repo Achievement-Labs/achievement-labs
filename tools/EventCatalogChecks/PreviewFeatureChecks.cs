@@ -28,6 +28,8 @@ static class PreviewFeatureChecks
         Check(LibrarySupportBadge.Resolve(false, false, false, false, false, 0, 30).Kind == "supported", "Title-based support");
         Check(LibrarySupportBadge.Resolve(false, true, true, true, true, 20, 30).Kind == "supported", "Published support is not downgraded by mapping coverage");
         Check(LibrarySupportBadge.Resolve(false, true, true, true, false, 20, 30, true).Label == "Partially Supported", "Partial is distinct from Testing");
+        Check(LibrarySupportBadge.Resolve(false, true, true, true, false, 20, 30, true, true) is { Label: "Under Construction", Kind: "construction" } uc
+            && uc.Detail.StartsWith("Warning: This Title is Under Construction - It may work, it may not, use at your own risk"), "Under Construction overrides Partial/Testing with the warning");
         Check(LibrarySupportBadge.Resolve(false, true, true, true, false, 20, 30).Label == "Testing", "Testing is explicit");
         Check(LibrarySupportBadge.Resolve(false, false, true, true, false, 20, 30, true).Kind == "partial", "Local discovery cannot override official classification");
         Check(LibrarySupportBadge.Resolve(false, true, true, false, true, 30, 30).Kind == "unsupported", "Disabled mapping unsupported");

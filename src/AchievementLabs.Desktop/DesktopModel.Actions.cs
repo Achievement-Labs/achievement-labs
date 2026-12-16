@@ -16,7 +16,7 @@ public sealed partial class DesktopModel
 
         return rows.Select(row => row with { EventMappingAvailable = mappedIds.Contains(row.Id) }).ToArray();
     }
-    private bool liveAchievements, eventBased, eventTitleSupported, titleTesting, titlePartial, unlockAllEnabled;
+    private bool liveAchievements, eventBased, eventTitleSupported, titleTesting, titlePartial, titleUnderConstruction, unlockAllEnabled;
     private static readonly (HashSet<string> Testing, HashSet<string> ComingSoon, HashSet<string> Partial) localCatalog = LoadLocalCatalog();
     private static (HashSet<string>, HashSet<string>, HashSet<string>) LoadLocalCatalog()
     {
@@ -32,8 +32,9 @@ public sealed partial class DesktopModel
     }
     private bool titleComingSoon;
     public bool TitleComingSoon => titleComingSoon;
-    public bool TitleTesting => titleTesting && !titlePartial;
-    public bool TitlePartial => titlePartial;
+    public bool TitleTesting => titleTesting && !titlePartial && !titleUnderConstruction;
+    public bool TitlePartial => titlePartial && !titleUnderConstruction;
+    public bool TitleUnderConstruction => titleUnderConstruction;
     public bool TitleNotSupported => eventBased && !eventTitleSupported && !titleComingSoon;
     private string actionSummary = "Load achievements from your account to enable actions.";
     public ObservableCollection<ActionReport> ActionReports { get; } = [];
@@ -43,8 +44,8 @@ public sealed partial class DesktopModel
         ? CanSendWin8 && SelectedAchievement is { } selected && achievements.Contains(selected)
         : AchievementLabs.MultiSelect.BatchPicker.CanUnlockSelected(this);
     public bool CanUnlockAll => CanQuery && liveAchievements && !eventBased && UnlockAllEnabled && SelectedGame != null && !UsesLegacyEndpoint(SelectedGame) && achievements.Any(a => !a.Unlocked);
-    private void NotifyActions() { Changed(nameof(TitleComingSoon)); Changed(nameof(TitleTesting)); Changed(nameof(TitlePartial)); Changed(nameof(TitleNotSupported)); Changed(nameof(CanUnlockSelected)); Changed(nameof(CanUnlockAll)); }
-    private void ResetActions() { ActionReports.Clear(); titleComingSoon = false; titleTesting = false; titlePartial = false; eventBased = false; eventTitleSupported = false; liveAchievements = false; definitions = []; mappedIds = []; eventCoverageKnown = false; ActionSummary = "Load achievements from your account to enable actions."; NotifyActions(); }
+    private void NotifyActions() { Changed(nameof(TitleComingSoon)); Changed(nameof(TitleTesting)); Changed(nameof(TitlePartial)); Changed(nameof(TitleUnderConstruction)); Changed(nameof(TitleNotSupported)); Changed(nameof(CanUnlockSelected)); Changed(nameof(CanUnlockAll)); }
+    private void ResetActions() { ActionReports.Clear(); titleComingSoon = false; titleTesting = false; titlePartial = false; titleUnderConstruction = false; eventBased = false; eventTitleSupported = false; liveAchievements = false; definitions = []; mappedIds = []; eventCoverageKnown = false; ActionSummary = "Load achievements from your account to enable actions."; NotifyActions(); }
     private async Task LoadActionMetadataAsync(AchievementsResponse response, string titleId, int version)
     {
         var nextDefinitions = response.achievements.ToDictionary(a => a.id);
@@ -56,12 +57,14 @@ public sealed partial class DesktopModel
         var nextTesting = nextEventBased && localCatalog.Testing.Contains(titleId);
         var nextComingSoon = nextEventBased && localCatalog.ComingSoon.Contains(titleId);
         var nextPartial = nextEventBased && localCatalog.Partial.Contains(titleId);
+        var nextUnderConstruction = false;
         if (nextEventBased)
         {
             try
             {
                 var catalog = await eventCatalog.GetCatalogAsync(lifetime.Token);
                 nextPartial = catalog.PartialTitleIds?.Contains(titleId) == true;
+                nextUnderConstruction = catalog.UnderConstructionTitleIds?.Contains(titleId) == true;
                 nextTesting = catalog.TestingTitleIds?.Contains(titleId) == true || nextPartial;
                 nextSupported = catalog.TitleIds.Contains(titleId) || nextTesting;
                 nextComingSoon = catalog.ComingSoonTitleIds?.Contains(titleId) == true;
@@ -76,7 +79,7 @@ public sealed partial class DesktopModel
             catch { error = nextComingSoon ? "Coming Soon — this title is still being tested." : "Event template service unavailable. Try again shortly."; }
         }
         if (version != selectionVersion || lifetime.IsCancellationRequested) return;
-        titleComingSoon = nextComingSoon; titleTesting = nextTesting; titlePartial = nextPartial; definitions = nextDefinitions; eventBased = nextEventBased; eventTitleSupported = nextSupported; mappedIds = nextMappedIds; eventCoverageKnown = nextCoverageKnown; liveAchievements = true;
+        titleComingSoon = nextComingSoon; titleTesting = nextTesting; titlePartial = nextPartial; titleUnderConstruction = nextUnderConstruction; definitions = nextDefinitions; eventBased = nextEventBased; eventTitleSupported = nextSupported; mappedIds = nextMappedIds; eventCoverageKnown = nextCoverageKnown; liveAchievements = true;
         var identifiedMethod = LibrarySupportDiscovery.Classify(JObject.FromObject(response));
         if (identifiedMethod is { } confirmed) RememberLibraryUnlockMethod(titleId, confirmed);
         ActionSummary = error ?? (eventBased ? $"Event-based title · {mappedIds.Count} mapped achievement IDs" : "Title-based achievements · ready for individual actions");

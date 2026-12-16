@@ -152,7 +152,7 @@ public sealed class SignedEventCatalog
 
     // StatOnly: the entry came from the manifest's optional statsTitles map (Stats editor data only, bundle "data": null).
     private sealed record Entry(int Revision, string Sha256, long Size, string? Path, bool Enabled, bool StatOnly = false,
-        string Name = "", bool FullySupported = false, bool PartiallySupported = false, int Achievements = 0);
+        string Name = "", bool FullySupported = false, bool PartiallySupported = false, int Achievements = 0, bool UnderConstruction = false);
     private static IEnumerable<(string Id, Entry Entry)> Entries(JObject manifest)
     {
         if ((int?)manifest["schema"] != 1) throw new InvalidDataException("Unsupported catalog schema.");
@@ -188,7 +188,7 @@ public sealed class SignedEventCatalog
                 throw new InvalidDataException("Invalid manifest entry for title " + p.Name + ".");
             yield return (p.Name, new(revision, sha, size, path, true, Name: (string?)t["name"] ?? p.Name,
                 FullySupported: (bool?)t["fullySupported"] == true, PartiallySupported: (bool?)t["partiallySupported"] == true,
-                Achievements: (int?)t["achievements"] ?? 0));
+                Achievements: (int?)t["achievements"] ?? 0, UnderConstruction: (bool?)t["underConstruction"] == true));
         }
     }
 
@@ -273,7 +273,7 @@ public sealed class SignedEventCatalog
         var snapshot = Volatile.Read(ref current);
         var result = (snapshot.Entries ?? []).Where(p => !p.Value.StatOnly).ToDictionary(p => p.Key, p =>
             new LibraryEventSupport(p.Value.Enabled, p.Value.FullySupported, p.Value.Achievements,
-                PartiallySupported: p.Value.PartiallySupported) { CatalogRevision = p.Value.Revision,
+                PartiallySupported: p.Value.PartiallySupported, UnderConstruction: p.Value.UnderConstruction) { CatalogRevision = p.Value.Revision,
                     CatalogSource = EventCatalogSource.Catalog, CatalogError = snapshot.Failures.GetValueOrDefault(p.Key)?.Error });
         foreach (var (id, title) in snapshot.Cached.Where(p => p.Value.Removed && !p.Value.StatOnly))
             result.TryAdd(id, Support(title) with { CatalogRevision = title.Revision, CatalogSource = EventCatalogSource.Catalog });
