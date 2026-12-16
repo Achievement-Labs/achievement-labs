@@ -556,6 +556,9 @@
       <CheckBox Content="Remember window size and position" IsChecked="{Binding RememberWindowSize, Mode=TwoWay}"/>
       <CheckBox Content="Always open maximized" IsChecked="{Binding AutoMaximize, Mode=TwoWay}"/>
       <TextBlock Text="When both are enabled, the app opens maximized and keeps your last normal window size and position for restoring. Save settings to remember these options." Classes="muted" TextWrapping="Wrap"/>
+      <CheckBox Content="Minimize to the system tray when Alt+U opens the overlay (Windows)" IsChecked="{Binding OverlayTrayMode, Mode=TwoWay}"/>
+      <CheckBox Content="Show Alt+U hint when a game starts (Windows)" IsChecked="{Binding ShowOverlayLaunchHint, Mode=TwoWay}"/>
+      <TextBlock Text="Tray mode keeps the overlay and core services running while the main window is hidden. Use the tray icon to restore or exit." Classes="muted" TextWrapping="Wrap"/>
       <CheckBox Content="Mint accent" IsChecked="{Binding MintAccent, Mode=TwoWay}"/>
       <CheckBox Content="Privacy mode" IsChecked="{Binding PrivacyMode, Mode=TwoWay}"/>
      </StackPanel></Border>
