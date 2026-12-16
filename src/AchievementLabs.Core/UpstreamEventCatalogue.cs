@@ -200,14 +200,25 @@ public sealed class UpstreamEventCatalogue
         {
             // Auto-import only ordinary deterministic replacements; unsupported schemas need review.
             var ops = (achievement.Value as JObject ?? throw new InvalidDataException()).DescendantsAndSelf().OfType<JObject>().Where(o => o["ReplacementType"] != null).ToArray();
-            if (ops.Length == 0 || ops.Length > 100000 || ops.Any(o => (string?)o["ReplacementType"] != "Replace" || string.IsNullOrEmpty((string?)o["Target"]) || o["Replacement"]?.Type != JTokenType.String)) throw new InvalidDataException();
+            if (ops.Length == 0 || ops.Length > 100000 || ops.Any(o => (string?)o["ReplacementType"] switch {
+                "Replace" => string.IsNullOrEmpty((string?)o["Target"]) || o["Replacement"]?.Type != JTokenType.String,
+                "Repeat" => o.Count != 2 || o["Count"]?.Type != JTokenType.Integer || !int.TryParse(o["Count"]!.ToString(), out var count) || count < 1 || count > 2000,
+                _ => true
+            })) throw new InvalidDataException();
             var mapping = (JObject)achievement.Value;
             var first = mapping.Properties().First().Value as JObject ?? throw new InvalidDataException();
             var requests = first["ReplacementType"] != null ? new[]{mapping} : mapping.Properties().Select(p => (JObject)p.Value).ToArray();
+            var sendCount = 0;
+            var hasRepeat = false;
             foreach (var request in requests) {
+                var repeat = request.Properties().Where(p => (string?)p.Value["ReplacementType"] == "Repeat").ToArray();
+                if (repeat.Length > 1 || request.Count == repeat.Length) throw new InvalidDataException("Invalid Repeat operation.");
+                hasRepeat |= repeat.Length != 0;
+                sendCount += repeat.Length == 0 ? 1 : (int)repeat[0].Value["Count"]!;
                 var draft = template;
                 foreach (var operation in request.Properties()) {
                     var op = (JObject)operation.Value;
+                    if ((string?)op["ReplacementType"] == "Repeat") continue;
                     var target = (string)op["Target"]!;
                     if (!draft.Contains(target, StringComparison.Ordinal)) throw new InvalidDataException("Replacement target is absent.");
                     var replacement = (string)op["Replacement"]!;
@@ -216,8 +227,9 @@ public sealed class UpstreamEventCatalogue
                     draft = draft.Replace(target, (string)op["Replacement"]!, StringComparison.Ordinal);
                 }
             }
+            if (hasRepeat && sendCount > 2000) throw new InvalidDataException("Event send limit exceeded.");
             var bodies = await catalog.BuildPayloadsAsync(id, achievement.Name, "0", DateTime.UnixEpoch, ct).ConfigureAwait(false);
-            if (bodies.Count == 0 || bodies.Count > 1000) throw new InvalidDataException();
+            if (bodies.Count == 0 || bodies.Count > (hasRepeat ? 2000 : 1000)) throw new InvalidDataException();
             foreach (var text in bodies)
             {
                 using var strict = System.Text.Json.JsonDocument.Parse(text);
