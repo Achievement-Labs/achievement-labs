@@ -199,9 +199,9 @@ public sealed class UpstreamEventCatalogue
         foreach (var achievement in achievements.Properties())
         {
             // Auto-import only ordinary deterministic replacements; unsupported schemas need review.
-            var ops = (achievement.Value as JObject ?? throw new InvalidDataException()).DescendantsAndSelf().OfType<JObject>().Where(o => o["ReplacementType"] != null).ToArray();
+            var (mapping, loop) = EventCatalogSchema.SplitLoop(achievement.Value as JObject ?? throw new InvalidDataException());
+            var ops = mapping.DescendantsAndSelf().OfType<JObject>().Where(o => o["ReplacementType"] != null).ToArray();
             if (ops.Length == 0 || ops.Length > 100000 || ops.Any(o => (string?)o["ReplacementType"] != "Replace" || string.IsNullOrEmpty((string?)o["Target"]) || o["Replacement"]?.Type != JTokenType.String)) throw new InvalidDataException();
-            var mapping = (JObject)achievement.Value;
             var first = mapping.Properties().First().Value as JObject ?? throw new InvalidDataException();
             var requests = first["ReplacementType"] != null ? new[]{mapping} : mapping.Properties().Select(p => (JObject)p.Value).ToArray();
             foreach (var request in requests) {
@@ -217,7 +217,7 @@ public sealed class UpstreamEventCatalogue
                 }
             }
             var bodies = await catalog.BuildPayloadsAsync(id, achievement.Name, "0", DateTime.UnixEpoch, ct).ConfigureAwait(false);
-            if (bodies.Count == 0 || bodies.Count > 1000) throw new InvalidDataException();
+            if (bodies.Count == 0 || bodies.Count > (loop > 1 ? EventCatalogSchema.MaxLoopSends : 1000)) throw new InvalidDataException();
             foreach (var text in bodies)
             {
                 using var strict = System.Text.Json.JsonDocument.Parse(text);
