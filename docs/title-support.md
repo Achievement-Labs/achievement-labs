@@ -1,6 +1,6 @@
 # Complete event title catalog
 
-599 titles: **377 Supported**, **90 Partially Supported**, **132 Testing**, **0 Coming Soon**. This list covers event mappings; Xbox 360, GFWL, Steam, and other app tools use separate workflows.
+600 titles: **378 Supported**, **90 Partially Supported**, **132 Testing**, **0 Coming Soon**. This list covers event mappings; Xbox 360, GFWL, Steam, and other app tools use separate workflows.
 
 Supported classifications reflect the author’s corrections. Partially Supported titles have some confirmed working recipes but not all. Testing titles have leads but no confirmed unlocks; mapped counts do not indicate the game’s total achievements.
 
@@ -133,6 +133,7 @@ Supported classifications reflect the author’s corrections. Partially Supporte
 | Aragami 2 | Xbox One, Xbox Series X\|S | 1678543324 | 44 |
 | Arcade Paradise | Windows PC, Xbox One, Xbox Series X\|S | 1741728886 | 54 |
 | ARK: Survival Evolved | Windows PC | 983730484 | 33 |
+| Arkheron | Windows PC | 1820798557 | 18 |
 | Armello | Xbox One, Xbox Series X\|S | 682100179 | 50 |
 | Assassin's Creed Chronicles: China | Xbox One, Xbox Series X\|S | 524641908 | 18 |
 | Assassin's Creed Chronicles: India | Xbox One, Xbox Series X\|S | 132590840 | 18 |

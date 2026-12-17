@@ -1,6 +1,6 @@
 # Event title catalogue
 
-599 titles: **377 Supported**, **90 Partially Supported**, **132 Testing**, **0 Coming Soon**. This is the author-maintained catalogue included in the next release and synchronized to the hosted catalogue.
+600 titles: **378 Supported**, **90 Partially Supported**, **132 Testing**, **0 Coming Soon**. This is the author-maintained catalogue included in the next release and synchronized to the hosted catalogue.
 
 Classifications follow the author’s data. Mapped counts describe recipes, not the full achievement list. Xbox 360, GFWL and Steam use separate workflows.
 
@@ -137,6 +137,7 @@ Classifications follow the author’s data. Mapped counts describe recipes, not 
 | Aragami 2 | Xbox One, Xbox Series X\|S | `1678543324` | 44 | Supported | [1678543324.json](1678543324/1678543324.json) |
 | Arcade Paradise | Windows PC, Xbox One, Xbox Series X\|S | `1741728886` | 54 | Supported | [1741728886.json](1741728886/1741728886.json) |
 | ARK: Survival Evolved | Windows PC | `983730484` | 33 | Supported | [983730484.json](983730484/983730484.json) |
+| Arkheron | Windows PC | `1820798557` | 18 | Supported | [1820798557.json](1820798557/1820798557.json) |
 | Armello | Xbox One, Xbox Series X\|S | `682100179` | 50 | Supported | [682100179.json](682100179/682100179.json) |
 | Assassin's Creed Chronicles: China | Xbox One, Xbox Series X\|S | `524641908` | 18 | Supported | [524641908.json](524641908/524641908.json) |
 | Assassin's Creed Chronicles: India | Xbox One, Xbox Series X\|S | `132590840` | 18 | Supported | [132590840.json](132590840/132590840.json) |
