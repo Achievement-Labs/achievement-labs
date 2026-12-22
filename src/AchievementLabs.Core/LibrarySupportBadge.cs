@@ -6,6 +6,7 @@ public sealed record LibrarySupportBadge(string Kind, string Symbol, string Labe
 	{
 		"supported" => "#8FE3BC",
 		"partial" => "#F4C66A",
+		"construction" => "#F4A261",
 		"testing" => "#F4C66A",
 		"unsupported" => "#F18B8B",
 		_ => "#A6B4BF",
@@ -13,7 +14,7 @@ public sealed record LibrarySupportBadge(string Kind, string Symbol, string Labe
 
 	public static LibrarySupportBadge Unknown => new LibrarySupportBadge("unknown", "?", "Not checked", "Open achievements to identify this game's unlock method.");
 
-	public static LibrarySupportBadge Resolve(bool legacy, bool? eventBased, bool hasEventEntry, bool available, bool fullySupported, int mapped, int total, bool partiallySupported = false)
+	public static LibrarySupportBadge Resolve(bool legacy, bool? eventBased, bool hasEventEntry, bool available, bool fullySupported, int mapped, int total, bool partiallySupported = false, bool underConstruction = false)
 	{
 		if (legacy)
 		{
@@ -36,6 +37,10 @@ public sealed record LibrarySupportBadge(string Kind, string Symbol, string Labe
 			return new LibrarySupportBadge("unsupported", "●", "Unsupported", "Event mapping is disabled, unavailable or has no mapped achievements.");
 		}
 		string text = $"Event catalogue: {mapped} mapped achievement IDs" + ((total > 0) ? $" / {total} known achievements" : "") + ". Catalogue support does not confirm an individual unlock.";
+		if (underConstruction)
+		{
+			return new LibrarySupportBadge("construction", "⚠", "Under Construction", "Warning: This Title is Under Construction - It may work, it may not, use at your own risk. " + text);
+		}
 		if (!fullySupported)
 		{
 			return partiallySupported

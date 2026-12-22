@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AchievementLabs.Core;
 
 // PartialTitleIds is optional and also listed in TestingTitleIds, so older builds and catalogs keep working.
-public sealed record EventCatalogStatus(string[] TitleIds, string[]? TestingTitleIds, string[] ComingSoonTitleIds, string[]? PartialTitleIds = null);
+public sealed record EventCatalogStatus(string[] TitleIds, string[]? TestingTitleIds, string[] ComingSoonTitleIds, string[]? PartialTitleIds = null, string[]? UnderConstructionTitleIds = null);
 public sealed record EventTitleMapping(string[] AchievementIds);
 public sealed record EventPayloads(string[] Payloads);
 
@@ -95,13 +95,13 @@ public sealed class EventCatalogClient : IDisposable
             var result = catalog.LibrarySupport();
             if (Custom is { } customCatalog)
                 foreach (var (id, item) in customCatalog.LibrarySupport())
-                    result.TryAdd(id, item with { FullySupported = false, PartiallySupported = false, CatalogSource = EventCatalogSource.Custom });
+                    result.TryAdd(id, item with { FullySupported = false, PartiallySupported = false, UnderConstruction = false, CatalogSource = EventCatalogSource.Custom });
             return result;
         }
         var support = Local?.LibrarySupport() ?? new();
         if (Additions is { } updates) foreach (var item in updates.LibrarySupport()) support[item.Key] = item.Value;
         if (Custom is { } packs) foreach (var item in packs.LibrarySupport().Where(p => IsCustom(p.Key)))
-            support[item.Key] = item.Value with { FullySupported = false, PartiallySupported = false, Note = "Custom event pack; not an official support classification." };
+            support[item.Key] = item.Value with { FullySupported = false, PartiallySupported = false, UnderConstruction = false, Note = "Custom event pack; not an official support classification." };
         return support;
     }
     /// <summary>Title ids served by a non-official folder catalog; empty for the official client.</summary>
@@ -125,7 +125,8 @@ public sealed class EventCatalogClient : IDisposable
         return new EventCatalogStatus(
             support.Where(p => p.Value.Available && p.Value.FullySupported).Select(p => p.Key).ToArray(),
             support.Where(p => p.Value.Available && !p.Value.FullySupported).Select(p => p.Key).ToArray(), [],
-            support.Where(p => p.Value.Available && p.Value.PartiallySupported && !p.Value.FullySupported).Select(p => p.Key).ToArray());
+            support.Where(p => p.Value.Available && p.Value.PartiallySupported && !p.Value.FullySupported).Select(p => p.Key).ToArray(),
+            support.Where(p => p.Value.Available && p.Value.UnderConstruction).Select(p => p.Key).ToArray());
     }
     public async Task<EventTitleMapping> GetTitleAsync(string id, CancellationToken ct)
     {
