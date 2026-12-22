@@ -33,6 +33,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $taskRoot 'site/assets/games.json'))
 }
 # Event data is not packaged: the exe reads only the signed catalog (achievement-labs-catalog) and user-imported
 # packs. After publishing, the compiled assemblies are checked for any embedded events bundle or catalog snapshot.
+# Without this input the app builds but cannot save Xbox 360 profiles (v1.3.8 to v1.3.10 shipped that way).
+if ([string]::IsNullOrWhiteSpace($Xbox360SigningFile)) {
+    throw 'Missing the Xbox 360 signing file. Pass -Xbox360SigningFile or set LABS_XBOX360_SIGNING_FILE; it is intentionally excluded from Git.'
+}
 $taskSigningOptions = @()
 if (-not [string]::IsNullOrWhiteSpace($Xbox360SigningFile)) {
     if (-not (Test-Path -LiteralPath $Xbox360SigningFile)) { throw 'The Xbox 360 signing file was not found.' }
