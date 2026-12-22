@@ -4,7 +4,7 @@
 
 <h1 align="center">Achievement Labs Desktop</h1>
 
-<p align="center">Free, open-source Xbox achievement unlocker and Steam Achievement Manager tools, with stats, presence, and save editing.</p>
+<p align="center">Free, source-available Xbox achievement unlocker and Steam Achievement Manager tools, with stats, presence, and save editing.</p>
 
 <p align="center">
   <a href="https://github.com/Achievement-Labs/achievement-labs/releases/latest"><img src="https://img.shields.io/github/v/release/Achievement-Labs/achievement-labs?style=flat-square&amp;color=83e6ad&amp;label=release" alt="Latest desktop release"></a>
@@ -127,3 +127,7 @@ are excluded through `.gitignore`.
 ## Credits
 
 Achievement Labs builds on ideas and prior work from the original Xbox Achievement Unlocker project and includes Steam Achievement Manager code under its retained upstream license. See the source and bundled notices for attribution.
+
+## License
+
+Achievement Labs is source-available, not open source. You may read the code, build it for your own personal use and send contributions, but you may not redistribute, rebrand or publish builds of it. See [LICENSE](LICENSE). Third-party components keep their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Official builds come only from the Achievement Labs GitHub organization and website.
