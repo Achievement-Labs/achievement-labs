@@ -306,7 +306,7 @@ public sealed partial class DesktopModel
                     SessionPath = NativeSessionStore.DefaultPath;
                     activeOAuthSessionPath = NativeSessionStore.DefaultPath;
                     await SavePreferencesAsync();
-                    Notice = AchievementLabs.Core.DesktopPlatform.IsUnixDesktop ? "Signed in. This Mac will reconnect using the protected saved sign-in next time." : "Signed in. Session saved securely for this user; use Connect saved session next time.";
+                    Notice = AchievementLabs.Core.DesktopPlatform.IsUnixDesktop ? $"Signed in. This {AchievementLabs.Core.DesktopPlatform.Name} desktop will reconnect using the protected saved sign-in next time." : "Signed in. Session saved securely for this user; use Connect saved session next time.";
                 }
                 catch (OperationCanceledException) { throw; }
                 catch { Notice = "Signed in for this app session, but the saved session could not be written."; }

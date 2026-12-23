@@ -4,6 +4,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 OUT="${LABS_LINUX_OUTPUT:-$ROOT/artifacts/linux-preview}"
 APP="$OUT/AchievementLabs-linux-x64"
+# Portable builds carry their own version (the first <Version> in the Desktop project).
+VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/AchievementLabs.Desktop/AchievementLabs.Desktop.csproj | head -1)"
+test -n "$VERSION"
+ARCHIVE="AchievementLabs-linux-$VERSION-x64.tar.gz"
 mkdir -p "$APP"
 python3 tools/xbox360/prepare.py
 dotnet publish src/AchievementLabs.Desktop/AchievementLabs.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:LabsLinux=true -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false -p:NuGetAudit=false -p:LabsXbox360SigningFile="$ROOT/tools/xbox360/shared/signing.dat" -o "$APP"
@@ -19,5 +23,5 @@ assert not bad,bad
 assert (root/'AchievementLabs').read_bytes()[:4]==b'\x7fELF'
 print('PASS: Linux ELF package excludes Windows helpers, personal profiles and loose credential/signing files.')
 PY
-tar -czf "$OUT/AchievementLabs-linux-1.1.0-x64.tar.gz" -C "$OUT" AchievementLabs-linux-x64
-(cd "$OUT" && sha256sum AchievementLabs-linux-1.1.0-x64.tar.gz > SHA256.txt)
+tar -czf "$OUT/$ARCHIVE" -C "$OUT" AchievementLabs-linux-x64
+(cd "$OUT" && sha256sum "$ARCHIVE" > SHA256.txt)
