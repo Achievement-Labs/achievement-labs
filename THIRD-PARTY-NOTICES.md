@@ -1,6 +1,6 @@
 # Third-party notices
 
-The Achievement Labs Source-Available License in `LICENSE` does not apply to the components below. Each keeps its own license, and nothing in `LICENSE` restricts rights those licenses grant.
+The project is licensed under GPL-3.0 (`LICENSE`). The components below keep their own licenses, which are compatible with GPL-3.0 where they are combined with the project.
 
 ## Steam Achievement Manager (`src/Shared/Steam/`)
 

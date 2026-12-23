@@ -12,4 +12,4 @@ Publishing a fork release does not open a PR against upstream. See [GitHub's ins
 
 ## License of contributions
 
-By opening a pull request you agree to section 4 of [LICENSE](LICENSE): Achievement Labs may use, modify, distribute and relicense your contribution as part of the project.
+Contributions are accepted under the same license as the project, GPL-3.0 ([LICENSE](LICENSE)). By opening a pull request you confirm you have the right to submit your change under that license.
