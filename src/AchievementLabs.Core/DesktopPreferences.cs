@@ -12,6 +12,8 @@ public sealed record DesktopPreferences
 #endif
     public bool RememberWindowSize { get; init; }
     public bool AutoMaximize { get; init; }
+    public bool OverlayTrayMode { get; init; }
+    public bool ShowOverlayLaunchHint { get; init; } = true;
     public bool RegionOverride { get; init; }
     public bool UnlockAllEnabled { get; init; }
     public string OAuthProfile { get; init; } = "Xbox App PC";

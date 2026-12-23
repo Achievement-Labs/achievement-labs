@@ -111,7 +111,8 @@ internal sealed class OverlayWindow : Window
         if (!IsVisible) return;
         Hide();
         visibilityChanged(false);
-        if (previousForeground != IntPtr.Zero) SetForegroundWindow(previousForeground);
+        // The main window may have moved to the tray after Alt+U was pressed.
+        if (previousForeground != IntPtr.Zero && ForegroundProcessName() != null) SetForegroundWindow(previousForeground);
     }
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
