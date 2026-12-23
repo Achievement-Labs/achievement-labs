@@ -36,6 +36,10 @@ def normalize(key,raw,version,exclusive,shared):
     return list(dict.fromkeys(aliases.get(p.casefold(),p) for p in values)) or ['Unknown']
 
 
+# Definition totals the source database gets wrong, checked against the official list.
+TOTAL_CORRECTIONS={'1285166951':181}  # The Elder Scrolls Online: 181, not 230 (issue #99)
+
+
 def export(database,repo):
     path=Path(database).resolve()
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
@@ -57,7 +61,7 @@ def export(database,repo):
             if achievement not in (None,'Title Based','Event Based'):raise ValueError('Unknown achievement type.')
             if stats not in (None,'Title Based','Event Based'):raise ValueError('Unknown stat type.')
             # FilteredTitle.AchievementCount can count rule-covered subsets, not all definitions.
-            total=base.get('TotalAchievements') or None
+            total=TOTAL_CORRECTIONS.get(key,base.get('TotalAchievements') or None)
             if total is not None and (type(total) is not int or not 1<=total<=10000):raise ValueError('Invalid definition count.')
             name=detail.get('Name') or base.get('Name') or key
             if not isinstance(name,str) or not name.strip() or len(name)>1024:raise ValueError('Invalid title name.')

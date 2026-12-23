@@ -4,7 +4,8 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from tools.export_xbox_catalog import export,normalize
+import gzip,json
+from tools.export_xbox_catalog import export,normalize,TOTAL_CORRECTIONS
 
 class XboxCatalogExportTests(unittest.TestCase):
     def test_platforms_and_generations(self):
@@ -39,5 +40,14 @@ class XboxCatalogExportTests(unittest.TestCase):
             self.assertIsNone(value['Titles'][1]['TotalAchievements'])
             self.assertNotIn('NEVER-EXPORT-THIS',str(value))
             self.assertIsNone(value['Titles'][0]['AchievementsType'])
+
+    def test_bundled_snapshot_applies_total_corrections(self):
+        snapshot=Path(__file__).resolve().parents[1]/'catalog'/'xbox-title-catalog.json.gz'
+        value=json.loads(gzip.decompress(snapshot.read_bytes()))
+        titles={t['TitleId']:t for t in value['Titles']}
+        for key,total in TOTAL_CORRECTIONS.items():
+            self.assertEqual(titles[key]['TotalAchievements'],total)
+        encoded=json.dumps(value['Titles'],ensure_ascii=False,separators=(',',':')).encode('utf-8')
+        self.assertEqual(value['Revision'],hashlib.sha256(encoded).hexdigest())
 
 if __name__=='__main__':unittest.main()
