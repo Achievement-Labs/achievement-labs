@@ -25,6 +25,7 @@ public partial class BuildQueueViewModel : ObservableObject
     public bool CanConfigureBuffer => !IsRunning;
     public string StartStopLabel => IsRunning ? "Stop build queue" : "Start build queue";
     public Action<AutoUnlockerViewModel>? ConfigureRunner { get; set; }
+    public string SavedGameQueuesRoot { get; set; } = AutoUnlockerViewModel.DefaultSavedGameQueuesRoot;
     public Func<string, string, CancellationToken, Task<AchievementsResponse?>>? ReadAchievementsForAccountAsync { get; set; }
     public Func<string, string, CancellationToken, Task<AchievementsResponse?>>? ReadWindows8ReferenceAsync { get; set; }
     public Func<string, CancellationToken, Task<AchievementsResponse?>>? ReadWindows8CatalogAsync { get; set; }
@@ -100,6 +101,14 @@ public partial class BuildQueueViewModel : ObservableObject
             || !double.IsFinite(SpeedMultiplier) || SpeedMultiplier <= 0)
         { Status = "Enter a reference gamertag, decimal title ID, and positive speed."; return; }
         var owner = account.XUIDOnly;
+        // Reuse a saved Queue for this game so its edited timings carry over; a new Windows 8 start date rebuilds instead.
+        if (Windows8StartDate.Trim().Length == 0
+            && AutoUnlockerViewModel.FindSavedGameQueue(SavedGameQueuesRoot, owner, title.ToString(), ReferenceGamertag) is { } saved)
+        {
+            try { await AddSavedGameAsync(saved); Status = $"Added {saved.GameName} with its saved queue timings." + (saved.IsWindows8 ? " Get this game's license and token or open its signed pop.bin before starting." : ""); }
+            catch (Exception error) { Status = error.Message; }
+            return;
+        }
         var id = Guid.NewGuid();
         var builder = new AutoUnlockerViewModel(notices, account)
         {

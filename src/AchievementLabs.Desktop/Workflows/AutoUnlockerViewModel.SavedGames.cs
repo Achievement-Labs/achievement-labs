@@ -36,7 +36,24 @@ public partial class AutoUnlockerViewModel
         }
         catch { StatusText = "Could not finish deleting the saved queue. Check folder access and try again."; }
     }
-    public string SavedGameQueuesRoot { get; set; } = Path.Combine(Path.GetDirectoryName(AutoUnlockState.GetSavePath())!,"saved-game-queues");
+    public static string DefaultSavedGameQueuesRoot => Path.Combine(Path.GetDirectoryName(AutoUnlockState.GetSavePath())!,"saved-game-queues");
+    public string SavedGameQueuesRoot { get; set; } = DefaultSavedGameQueuesRoot;
+    /// <summary>Unfinished saved queue for this account, title and reference, so Build queue keeps its saved timings.</summary>
+    public static AutoUnlockState? FindSavedGameQueue(string root, string ownerXuid, string titleId, string referenceGamertag)
+    {
+        if (!Regex.IsMatch(ownerXuid,@"^\d{1,20}$") || !uint.TryParse(titleId,out var title) || title == 0) return null;
+        try
+        {
+            var path = Path.Combine(root,ownerXuid,title+".json");
+            if (!File.Exists(path)) return null;
+            var state = JsonConvert.DeserializeObject<AutoUnlockState>(File.ReadAllText(path));
+            if (state == null || state.OwnerXuid != ownerXuid || state.TitleId != title.ToString() || state.Queue == null
+                || !string.Equals(state.ReferenceGamertag.Trim(),referenceGamertag.Trim(),StringComparison.OrdinalIgnoreCase)
+                || state.CurrentIndex >= state.Queue.Count || state.Queue.All(e => e.Completed)) return null;
+            state.IsRunning = false; return state;
+        }
+        catch { return null; }
+    }
     private string SavedGamesDirectory => Path.Combine(SavedGameQueuesRoot,account.XUIDOnly);
     private bool loadingGameQueue;
     public async Task<bool> LoadSavedQueueForTitleAsync(string titleId)
