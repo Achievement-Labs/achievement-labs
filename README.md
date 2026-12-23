@@ -127,3 +127,7 @@ are excluded through `.gitignore`.
 ## Credits
 
 Achievement Labs builds on ideas and prior work from the original Xbox Achievement Unlocker project and includes Steam Achievement Manager code under its retained upstream license. See the source and bundled notices for attribution.
+
+## License
+
+Achievement Labs desktop is free software under the [GNU General Public License v3.0](LICENSE). You may use, modify and redistribute it, but any distributed version, modified or not, must stay under GPL-3.0 with its full source available and must keep the copyright and license notices. Third-party components keep their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The "Achievement Labs" name and logo identify the official project; forks should use their own name. Official builds come only from the Achievement Labs GitHub organization and website.

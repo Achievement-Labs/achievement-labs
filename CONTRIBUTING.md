@@ -9,3 +9,7 @@ Preserve the author-maintained catalogue and unrelated recipes. Use standalone `
 For desktop changes run `pwsh -File tools/Test-Enhancements.ps1`. For automation/token changes also run `dotnet run --project tests/AutomationChecks -- <temporary-output-directory>`. Use synthetic/offline fixtures by default; describe any separate live validation explicitly. Existing upstream update URLs and profile functionality must remain intact.
 
 Publishing a fork release does not open a PR against upstream. See [GitHub's instructions for fork pull requests](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork).
+
+## License of contributions
+
+Contributions are accepted under the same license as the project, GPL-3.0 ([LICENSE](LICENSE)). By opening a pull request you confirm you have the right to submit your change under that license.
