@@ -34,6 +34,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+`Base64UrlHelper.cs` in that folder is adapted from the Microsoft Authentication Library (MSAL), Copyright (c) Microsoft Corporation, licensed under the MIT License (same terms as above).
+
 ## Windows 8 license tooling (`tools/Windows8License/`)
 
 Microsoft binaries and certificates used by that tool are listed in `tools/Windows8License/THIRD-PARTY-NOTICES.md`. They belong to Microsoft Corporation and are not licensed by this project.
