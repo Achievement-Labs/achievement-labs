@@ -59,6 +59,16 @@ public static class SavedGameQueueTests
             try { store.Save(options with { SpeedMultiplier=double.NaN }); throw new Exception("Invalid speed was saved"); }
             catch (InvalidDataException) { }
             Assert(store.Load()==options,"Invalid settings preserve the previous file");
+            // Issue #59: Build queue "Add game" reuses the saved Queue timings for the same account, title and reference.
+            var timed = State("11"); timed.ReferenceGamertag="Offline Ref"; timed.SpeedMultiplier=2.5; timed.Queue[0].DelaySeconds=4321;
+            field.SetValue(model,timed); model.SaveCurrentGameQueueCommand.Execute(null);
+            var games = Path.Combine(root,"games");
+            var reused = AutoUnlockerViewModel.FindSavedGameQueue(games,"42","11"," offline ref ");
+            Assert(reused?.Queue.Single().DelaySeconds==4321 && reused.RemainingDelaySeconds==23 && reused.SpeedMultiplier==2.5 && !reused.IsRunning,"Build queue lost the saved queue timings");
+            Assert(AutoUnlockerViewModel.FindSavedGameQueue(games,"42","11","Other ref")==null && AutoUnlockerViewModel.FindSavedGameQueue(games,"43","11","Offline Ref")==null
+                && AutoUnlockerViewModel.FindSavedGameQueue(games,"42","12","Offline Ref")==null,"Saved timings only apply to the same account, title and reference");
+            timed.Queue[0].Completed=true; timed.CurrentIndex=1; field.SetValue(model,timed); model.SaveCurrentGameQueueCommand.Execute(null);
+            Assert(AutoUnlockerViewModel.FindSavedGameQueue(games,"42","11","Offline Ref")==null,"A finished saved queue is rebuilt instead of reused");
             var other = Model(new NativeAccountContext { XUIDOnly="43",XAUTH="synthetic-offline" });other.OnNavigatedTo();
             Assert(other.SavedGameQueues.Count==0,"Saved queues are partitioned by Xbox account");
             Console.WriteLine("PASS: per-game queue persistence, restart, explicit resume, append handoff, remaining delay and account partitioning. No network.");
