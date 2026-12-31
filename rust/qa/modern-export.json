@@ -1,0 +1,38 @@
+{
+  "achievements": [
+    {
+      "id": "1",
+      "name": "Synthetic A",
+      "serviceConfigId": "synthetic-scid",
+      "progressState": "InProgress",
+      "titleAssociations": [
+        {
+          "id": 123456789
+        }
+      ],
+      "progression": {
+        "requirements": [
+          {
+            "id": "counter",
+            "current": "3",
+            "target": "5",
+            "unknown": 0.12345678901234567890
+          }
+        ]
+      },
+      "rewards": [],
+      "mediaAssets": []
+    }
+  ],
+  "pagingInfo": {
+    "totalRecords": 2
+  },
+  "newMetadata": {
+    "arbitrary": [
+      null,
+      {
+        "keep": true
+      }
+    ]
+  }
+}

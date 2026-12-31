@@ -1,0 +1,40 @@
+{
+  "titleId": "309062877",
+  "serviceConfigId": "11111111-1111-1111-1111-111111111111",
+  "user": {
+    "stats": [
+      {
+        "statname": "Kills",
+        "type": "Integer",
+        "value": "1"
+      }
+    ]
+  },
+  "responses": {
+    "titleHub": {
+      "titles": [
+        {
+          "titleId": "309062877",
+          "name": "Fixture",
+          "serviceConfigId": "11111111-1111-1111-1111-111111111111"
+        }
+      ]
+    },
+    "userStatsBatch": {
+      "statListsCollection": []
+    },
+    "userStatsByScid": {
+      "user": {
+        "stats": [
+          {
+            "statname": "Kills",
+            "type": "Integer",
+            "value": "1"
+          }
+        ]
+      },
+      "customPrecision": 0.12345678901234567890,
+      "echo": null
+    }
+  }
+}

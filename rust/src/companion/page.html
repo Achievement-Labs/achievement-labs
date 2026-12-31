@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><title>Achievement Labs · Offline companion</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e9f1fb;background:#101721;font:16px/1.48 system-ui,sans-serif;color-scheme:dark}main{max-width:680px;margin:auto;padding:26px 18px 60px}header,.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}header{font-weight:700;padding-bottom:18px;border-bottom:1px solid #293847}header small{font-weight:500;color:#90b3c2}.mint{color:#7ee8c2}h1{font-size:clamp(23px,6vw,32px);line-height:1.16;letter-spacing:-.03em;overflow-wrap:anywhere}p,.hint,output{color:#acc0d4;font-size:15px}strong{display:block;color:#78ecca;letter-spacing:.14em;font:700 29px/1.4 monospace;margin:14px 0}section{margin-top:24px}input,button,textarea,a{font:inherit;border:1px solid #344656;border-radius:10px;padding:12px 14px;background:#1a2938;color:#edf6ff}input,textarea{width:100%;margin:7px 0 15px}button,a{cursor:pointer;min-height:44px;font-size:15px;line-height:1.36}button.primary,a{color:#0d2222;background:#74e9bf;border:none;font-weight:650;text-decoration:none}button:disabled{opacity:.55;cursor:default}#items{max-height:49vh;overflow-y:auto;margin:15px 0;border-radius:10px;background:#162130}label.item{width:100%;display:flex;align-items:center;gap:13px;border-bottom:1px solid #2a3848;padding:14px;cursor:pointer}label.item span{flex:1;overflow-wrap:anywhere}label.item input{width:21px;height:21px;accent-color:#74e9bf;margin:0}label.item em{font-size:13px;font-style:normal;color:#a6bfd0}label.done{opacity:.65}#status{display:block;margin:18px 0;color:#ffd69d}#reply{padding-top:12px;border-top:1px solid #364459}textarea{font:13px/1.5 monospace} [hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><span>Achievement <span class="mint">Labs</span></span><small>OFFLINE COMPANION</small></header>
+<noscript>Open this HTML in a web browser with JavaScript and Web Crypto enabled.</noscript>
+<section id="welcome">
+<h1>Confirm the invitation</h1><p>Check that this ID matches the one on your PC. Only enter the key in the file you transferred yourself.</p>
+<strong>@@ID@@</strong>
+<label for="key">Invitation key</label>
+<input id="key" type="password" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Enter key or paste scanned QR text">
+<div class="bar"><button id="open" class="primary">Open checklist</button><button id="show">Show key</button></div>
+<p>This page works without a network connection. No sign-in is needed. The key unlocks one saved game and should stay private.</p>
+</section>
+<section id="checklist" hidden>
+<div class="bar"><small class="mint">PERSONAL GOALS</small><button id="lock">Lock page</button></div>
+<h1 id="game"></h1>
+<p>Choose goals to send back to your PC. Checked items are plans only. Xbox progress stays unchanged.</p>
+<label for="filter">Search achievements</label><input id="filter" type="search" autocapitalize="none">
+<div class="bar"><output id="count"></output><button id="toggle">Hide earned</button></div>
+<div id="items"></div>
+<button id="prepare" class="primary" disabled>Create reply</button>
+<section id="reply" hidden>
+<h2>Return to your PC</h2>
+<p>Use the file or copy the text below. In the desktop app select <b>Hide key and continue</b>, preview your reply and confirm the goals. Keep the original desktop invitation open.</p>
+<div class="bar"><a id="download" download="Goals-@@ID@@.labsreply">Save goals file</a><button id="copy">Copy reply</button></div>
+<textarea id="code" rows="4" readonly aria-label="Goals reply"></textarea>
+</section></section>
+<output id="status" role="status" aria-live="polite"></output>
+</main><script>
+"use strict";
+const id="@@ID@@",nonce="@@IV@@",ciphertext="@@DATA@@";
+const $=n=>document.getElementById(n), enc=t=>new TextEncoder().encode(t);
+const unb64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+function b64(b){let s="";for(const v of b)s+=String.fromCharCode(v);return btoa(s)}
+let key=null,report=null,picks=new Set(),onlyPending=false,previousURL="",epoch=0;
+async function decrypt(text){
+ const raw=text.replace(/[\s-]/g,"");
+ if(!/^[a-f0-9]{32}$/i.test(raw))throw Error();
+ const key=await crypto.subtle.importKey("raw",Uint8Array.from(raw.match(/../g),v=>parseInt(v,16)),{name:"AES-GCM"},false,["encrypt","decrypt"]);
+ const bytes=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(nonce),additionalData:enc("AL-report-1/"+id)},key,unb64(ciphertext));
+ return {key,report:JSON.parse(new TextDecoder().decode(bytes))};
+}
+async function encodeReply(key,picks){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const answer=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc("AL-goals-1/"+id)},key,enc(JSON.stringify({id,picks:[...picks]})));
+ return ["ALG1",id,b64(iv),b64(new Uint8Array(answer))].join(".");
+}
+function clearReply(){
+ epoch++;
+ if(previousURL)URL.revokeObjectURL(previousURL);
+ previousURL="";$("download").removeAttribute("href");$("code").value="";$("reply").hidden=true;$("status").textContent="";
+}
+function count(){
+ $("count").textContent=picks.size+" selected · "+report.items.length+" total";
+ $("prepare").disabled=!picks.size;
+}
+function draw(){
+ const query=$("filter").value.trim().toLowerCase(), list=document.createDocumentFragment();
+ report.items.forEach(([name,earned],i)=>{
+    if((onlyPending&&earned)||!name.toLowerCase().includes(query))return;
+    const label=document.createElement("label"),box=document.createElement("input"),title=document.createElement("span"),tag=document.createElement("em");
+    label.className="item"+(earned?" done":"");box.type="checkbox";box.disabled=earned===true;box.checked=picks.has(i);
+    box.onchange=()=>{if(box.checked)picks.add(i);else picks.delete(i);clearReply();count()};
+    title.textContent=name;tag.textContent=earned?"Earned":earned===false?"Locked":"Unknown";
+    label.append(box,title,tag);list.append(label);
+ });
+ $("items").replaceChildren(list);
+ if(!$("items").childElementCount)$("items").textContent="No matching achievements.";
+ count();
+}
+$("show").onclick=()=>{const show=$("key").type==="password";$("key").type=show?"text":"password";$("show").textContent=show?"Hide key":"Show key"};
+$("open").onclick=async()=>{
+ if(!window.crypto?.subtle){$("status").textContent="This browser does not support Web Crypto in local files. Try opening the file in another browser.";return}
+ try{
+   $("open").disabled=true;
+   const result=await decrypt($("key").value);
+   clearReply();key=result.key;report=result.report;
+   $("key").value="";$("key").type="password";$("show").textContent="Show key";
+   $("game").textContent=report.game;
+   $("welcome").hidden=true;$("checklist").hidden=false;draw();
+ }catch{$("status").textContent="Could not open this checklist. Check the invitation and key."}
+ finally{$("open").disabled=false}
+};
+$("key").onkeydown=e=>{if(e.key==="Enter")$("open").click()};
+$("filter").oninput=draw;
+$("toggle").onclick=()=>{onlyPending=!onlyPending;$("toggle").textContent=onlyPending?"Show all":"Hide earned";draw()};
+$("prepare").onclick=async()=>{
+ if(!key||!picks.size)return;
+ clearReply();const current=epoch;
+ try{
+    const code=await encodeReply(key,picks);
+    if(epoch!==current)return;
+    $("code").value=code;$("reply").hidden=false;
+    previousURL=URL.createObjectURL(new Blob([code],{type:"text/plain"}));
+    $("download").href=previousURL;
+    $("reply").scrollIntoView({block:"start",behavior:"smooth"});
+ }catch{$("status").textContent="Reply failed. Check if your browser supports local downloads."}
+};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("code").value);$("status").textContent="Copied."}catch{$("code").focus();$("code").select();$("status").textContent="Copy the selected reply text."}};
+$("lock").onclick=()=>{
+ clearReply();key=null;report=null;picks.clear();onlyPending=false;
+ $("game").textContent="";$("items").replaceChildren();$("filter").value="";$("toggle").textContent="Hide earned";$("key").value="";
+ $("checklist").hidden=true;$("welcome").hidden=false;
+};
+</script></body></html>
