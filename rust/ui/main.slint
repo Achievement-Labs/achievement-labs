@@ -1,0 +1,2023 @@
+import { ListView, ScrollView, TextEdit, Slider, ComboBox } from "std-widgets.slint";
+export struct Entry { title:string, id:string, platform:string, count:string, score:string, played:string, percent:int, art:image, base-done:bool, starred:bool, support:int, has-art:bool, initials:string, shade:color }
+export struct Badge { key:string, target-key:string, url:string, icon:image, has-icon:bool, caption:string, number:string, mapping:int, reward:string, percent:int }
+export struct PlanRow {picked:bool,key:string,title:string,info:string,done:bool,added:bool,state:string,delay:string}
+export struct UnlockRow { key:string, state:int, note:string }
+export struct PackLine { label:string, summary:string, offset:int, mapping:int, collapsed:bool, header-only:bool }
+export struct StatEditRow { index:int, name:string, display-name:string, source:string, edit-status:string, current-value:string, new-value:string, editable:bool, is-title:bool }
+export struct Fact { title:string, subtitle:string, value:string }
+component Txt inherits Text {
+ color:#edf1f6; font-size:14px; vertical-alignment:center;overflow:elide;wrap:no-wrap;
+}
+component Muted inherits Txt {color:#96a3b4;font-size:13px;}
+component Label inherits Txt {color:#8593aa;font-size:11px;font-weight:600;letter-spacing:1.1px;}
+component Icon inherits Image {width:18px;height:18px;colorize:#aab6c6;image-fit:contain;}
+component Btn inherits Rectangle{
+ in property <string> label;
+ in property <image> glyph;
+ in property <bool> strong;
+ in property <bool> selected;
+ in property <bool> sym:false;
+ callback hit();
+ height:39px;border-radius:8px;
+ background:strong ? (touch.has-hover ? #8bf8d6 : #5fe6b4) : selected ? #1c3934 : touch.has-hover ? #283141 : #191f2b;
+ border-width:strong||selected?0px:1px;border-color:#2b3544;
+ accessible-role:button;accessible-label:label;accessible-action-default=>{hit();}
+ if sym:Icon{x:label=="" ? (parent.width - self.width)/2 : 14px;source:root.glyph;colorize:root.strong ? #0e3128 : root.selected ? #6fe8bd : #c0cbda; width:17px;height:17px; y:(parent.height - self.height)/2;}
+ Txt{x:root.sym?27px:0px;width:parent.width - self.x;height:parent.height;text:root.label;horizontal-alignment:center;color:root.strong ? #0a271f : root.selected ? #70e9c2 : #e4e9f2;font-weight:600;font-size:13px;}
+ touch:=TouchArea{mouse-cursor:pointer;clicked=>{root.hit();}}
+}
+component Nav inherits Rectangle{
+ in property<string> label;
+ in property<image> glyph;
+ in property<string> suffix;
+ in property<bool> selected;
+ callback hit();
+ height:44px;border-radius:9px;
+ background:selected ? #193932 : touch.has-hover ? #1e2531 : transparent;
+ Icon{x:14px;y:12px;width:20px;height:20px;source:root.glyph;colorize:root.selected ? #66efc0 : #929fb2;}
+ Txt{x:48px;width:parent.width - 55px;height:parent.height;font-weight:root.selected ? 600 : 500;text:root.label;color:root.selected ? #7af1c6 : #c1cbd9;}
+ Muted{x:parent.width - 56px;width:42px;height:parent.height;horizontal-alignment:right;text:root.suffix;color:root.selected ? #79dfbe : #7e8ba0;font-size:12px;}
+ accessible-role:button;accessible-label:label;accessible-action-default=>{hit();}
+ touch:=TouchArea{mouse-cursor:pointer;clicked=>{root.hit();}}
+}
+component SupportMark inherits Txt {
+    in property<int> code;
+    font-size:12px; font-weight:600;
+    text: code==1?"✓ Supported":code==2?"△ Partially supported":code==3?"× Unsupported":code==4?"△ Testing":code==5?"◇ Custom pack":code==6?"Custom · disabled":"? Not checked";
+    color:code==1?#7de4bb:code==3?#ff9585:code==2||code==4?#ffd18a:#a6b6c8;
+}
+component MapMark inherits Txt {
+    in property<int> code;
+    font-size:12px; font-weight:600;
+    text:code==1?"✓ Mapped":code==2?"× Unmapped":code==3?"✓ Mapped · cached":code==4?"× Unmapped · cached":code==5?"◇ Mapped · custom":code==6?"Unmapped · custom":"? Not checked";
+    color:code==1||code==3?#7de4bb:code==2||code==4?#ffbd86:#a6b6c8;
+}
+component Meter inherits Rectangle{
+ in property<color> done;
+ in property<int> percent;
+ background:#343e4c;height:6px;border-radius:3px;
+ Rectangle{x:0;y:0;height:100%;width:parent.width * (max(0,root.percent)/100);border-radius:3px;background:root.percent==100?root.done:#60e5b4;}
+}
+component StatCard inherits Rectangle {
+ in property<string> heading;
+ in property<string> value;
+ in property<string> sub;
+ border-radius:11px;background:#131d27;border-width:1px;border-color:#263442;
+ Label{x:16px;y:10px;height:16px;width:parent.width - 32px;text:root.heading;color:#78e6bc;font-size:11px;letter-spacing:1.1px;}
+ Txt{x:16px;y:29px;height:30px;width:parent.width - 32px;text:root.value;font-size:25px;font-weight:700;color:#f3f8fc;}
+ Muted{x:16px;y:63px;height:18px;width:parent.width - 32px;text:root.sub;font-size:11px;color:#95a8b8;}
+}
+component DelayInput inherits Rectangle {
+    in property<string> value;
+    in property<string> row-key;
+    in property<bool> locked;
+    in property<bool> pending;
+    callback stage(string);
+    callback save(string, int, bool) -> string;
+    private property<bool> focused: number.has-focus;
+    border-radius: 7px;
+    border-width: 1px;
+    background: root.locked ? #17252f : root.focused ? #0e2226 : #101c27;
+    border-color: root.focused ? #65dfb8 : wheel.has-hover ? #468679 : #354654;
+    changed row-key => { number.text = root.value; }
+    changed value => { if !root.pending { number.text = root.value; } }
+    changed focused => {
+        if !root.focused && root.pending { root.commit(0, false); }
+    }
+    function commit(step: int, all: bool) {
+        if !root.locked {
+            let result = root.save(number.text, step, all);
+            number.text = result == "" ? root.value : result;
+            if root.focused { number.select-all(); }
+        }
+    }
+    wheel := TouchArea {
+        enabled: !root.locked;
+        scroll-event(e) => {
+            if e.delta-y == 0 { return reject; }
+            root.commit(e.delta-y > 0 ? 1 : -1, false);
+            return accept;
+        }
+    }
+    number := TextInput {
+        x: 4px; width: root.focused ? 76px : root.value.is-float() ? 77px : parent.width - 8px;
+        height: parent.height;
+        color: root.locked ? #8c9dad : #e4f6f2;
+        font-size: 13px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        single-line: true;
+        enabled: !root.locked;
+        accessible-label: "Delay in minutes or HH:MM:SS";
+        text: root.value;
+        edited => { root.stage(self.text); }
+        accepted => { root.commit(0, false); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                self.text = root.value;
+                root.stage(root.value);
+                self.select-all();
+                return accept;
+            }
+            if e.text == Key.UpArrow || e.text == Key.DownArrow {
+                root.commit(e.text == Key.UpArrow ? 1 : -1, false);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if !root.focused && root.value.is-float(): Muted {
+        x: 76px; width: 40px; height: parent.height; font-size: 12px; text: "min";
+    }
+    // A saved field can still have focus after a commit or a resize.
+    // One click always selects the saved number. During typing, allow caret placement.
+    if !root.pending && !root.locked: TouchArea {
+        width: root.focused ? 80px : parent.width;
+        mouse-cursor: text;
+        clicked => { number.focus(); number.select-all(); }
+    }
+    if root.focused && !root.locked: Btn {
+        x: 82px; y: 3px; width: 37px; height: parent.height - 6px;
+        label: "All"; selected: true;
+        accessible-label: "Apply this delay to the entire queue";
+        hit => { root.commit(0, true); }
+    }
+}
+component Field inherits Rectangle{
+ callback edited();
+ in-out property<string> value;
+ in property<string> hint;
+ callback accepted();
+ height:41px;border-radius:8px;background:#0e1520;border-width:1px;border-color:edit.has-focus?#56d7ad:#303e4e;
+ if edit.text=="":Muted{x:14px;width:parent.width - 26px;height:parent.height;text:root.hint;}
+ edit:=TextInput{x:14px;width:parent.width - 28px;height:parent.height;vertical-alignment:center;color:#eef6ff;font-size:14px;single-line:true;text<=>root.value;edited=>{root.edited();}accepted=>{root.accepted();}}
+}
+component Paragraph inherits Text{color:#afbdce;font-size:14px;wrap:word-wrap;vertical-alignment:center;}
+export struct DeskRow {title:string,subtitle:string,key:string,value:string}
+export component Companion inherits Window{
+ title:"Achievement Labs  ·  Tracker";
+ preferred-width:395px;preferred-height:475px;min-width:355px;min-height:360px;background:root.oled?#000:root.glass;
+ in property<bool> oled;
+ in property<bool> mint;
+ in property<float> shade;
+ in property<color> glass:#0e151f;
+ private property<color> accent:root.mint?#86e6bd:#91caff;
+ always-on-top:true;
+ in property<[DeskRow]> tracks;
+ in property<[DeskRow]> goals;
+ in property<string> focus-id;
+ in property<string> banner;
+ callback choose(string);
+ callback toggle(string);
+ callback return-main();
+ Label{x:18px;y:17px;height:18px;text:"ACHIEVEMENT LABS     /     TRACKER";color:root.accent;}
+ Muted{x:18px;y:40px;height:23px;width:parent.width - 35px;text:root.banner;font-size:12px;}
+ ListView{x:13px;y:76px;width:parent.width - 26px;height:min(128px, parent.height * 0.30, max(root.tracks.length==0?74px:48px,root.tracks.length * 41px));
+  for entry in root.tracks:Rectangle{height:41px;border-radius:8px;background:entry.key==root.focus-id?root.accent.with-alpha(0.26):touch.has-hover?#243243:root.oled?#000:root.glass.brighter(0.2).with-alpha(1.0 - root.shade * 0.006);
+   Txt{x:11px;width:parent.width - 112px;height:100%;text:entry.title;font-weight:600;}
+   Muted{x:parent.width - 99px;width:86px;height:100%;text:entry.subtitle;horizontal-alignment:right;color:root.accent;}
+   touch:=TouchArea{mouse-cursor:pointer;clicked=>{root.choose(entry.key);}}
+  }
+ }
+ if root.tracks.length==0:Paragraph{x:19px;y:79px;width:parent.width - 38px;height:75px;text:"Track a game in Native to see its local progress and goals here.";}
+ Rectangle{x:15px;y:93px + min(128px, parent.height * 0.30, max(root.tracks.length==0?74px:48px,root.tracks.length * 41px));width:parent.width - 30px;height:parent.height - self.y - 62px;
+  Label{x:4px;y:0;height:20px;text:"PERSONAL GOALS";}
+  if root.goals.length==0:Muted{x:4px;y:33px;width:parent.width - 8px;height:26px;text:"Use + on a game’s achievements to pin goals.";}
+  ListView{y:24px;width:100%;height:parent.height - 25px;
+   for goal in root.goals:Rectangle{height:43px;
+    Rectangle{x:3px;y:12px;width:19px;height:19px;border-radius:5px;border-width:1px;border-color:#548a80;background:goal.value=="Done"?#69eac1:transparent;
+     if goal.value=="Done":Icon{x:2px;y:2px;width:15px;height:15px;source:@image-url("../assets/check.svg");colorize:#082d27;}
+    }
+    Txt{x:33px;width:parent.width - 43px;height:100%;text:goal.title;color:goal.value=="Done"?#87a699:#e7f2ff;}
+    TouchArea{mouse-cursor:pointer;clicked=>{root.toggle(goal.key);}}
+   }
+  }
+ }
+ Btn{x:15px;y:parent.height - 51px;width:parent.width - 30px;label:"Open in Native";strong:true;hit=>{root.return-main();}}
+}
+export struct SwitchRow {key:string,label:string,checked:bool}
+component Toggle inherits Rectangle {
+    in property<string> label;
+    in property<bool> checked;
+    callback change();
+    height:34px;
+    accessible-role:checkbox;accessible-label:label;accessible-checked:checked;accessible-action-default=>{root.change();}
+    background:spot.has-hover?#ffffff0c:transparent;border-radius:6px;
+    Rectangle{x:3px;y:(parent.height - 18px)/2;width:18px;height:18px;background:root.checked?#57cd9b:#08101988;border-width:1px;border-color:root.checked?#57cd9b:#688289;border-radius:4px;
+        Txt{height:parent.height;width:parent.width;horizontal-alignment:center;text:root.checked?"✓":"";font-weight:700;color:#061a12;}}
+    Txt{x:30px;width:parent.width - self.x;height:parent.height;text:root.label;font-size:13px;}
+    spot:=TouchArea{mouse-cursor:pointer;clicked=>{root.change();}}
+}
+component ProfilePicture inherits Rectangle {
+    in property<image> portrait;
+    clip:true;
+    border-radius:self.width / 2;
+    background:#203939;
+    Image{width:100%;height:100%;source:root.portrait;image-fit:cover;}
+}
+export component Labs inherits Window {
+    callback configure(string,string);
+    callback stat-cmd(string,int,string);
+    callback local-stat(string,int,string);
+    in-out property<int> filtered-fact-count;
+    in-out property<bool> stats-loading;
+    in-out property<int> local-dirty;
+    in-out property<int> local-stat-count;
+    in-out property<string> local-error;
+    in-out property<string> local-message;
+    in-out property<string> local-name;
+    in-out property<string> local-value;
+    in-out property<bool> adding-local;
+    in-out property<[StatEditRow]> stat-rows;
+    in-out property<string> stats-scid;
+    in-out property<string> stats-mode-label:"Stats type: Unknown";
+    in-out property<string> stats-support-label;
+    in-out property<string> stats-status;
+    in-out property<string> stats-manual-name;
+    in-out property<string> stats-manual-value:"0";
+    in-out property<bool> stats-live-loaded;
+    in property<[SwitchRow]> switches;
+    in property<[Fact]> notices;
+    in property<image> frost;
+    in property<image> session-art;
+    in property<string> session-art-id;
+    private property<bool> session-wide:root.detail && root.tab==6 && !root.oled && root.wall-mode==0 && root.session-art-id!="" && root.game.id==root.session-art-id;
+    in property<color> glass:#111e27;
+    in property<int> remove-count;
+    in-out property<int> wall-mode;
+    in-out property<float> glass-amount:35;
+    in-out property<float> blur-amount:30;
+    in-out property<bool> queue-options;
+    in-out property<bool> forget-armed;
+    in-out property<bool> details-open;
+    private property<color> pane:root.oled?#000:root.glass.with-alpha(1.0 - root.glass-amount * 0.006);
+    private property<color> accent:root.mint?#86e6bd:#91caff;
+    in property<bool> planning;
+    in property<bool> plan-paused;
+    in property<bool> plan-away;
+    in property<bool> selecting;
+    in property<bool> editing;
+    in property<bool> private-mode;
+    in property<bool> mint;
+    in property<bool> oled;
+    in property<bool> keep-art;
+    in property<bool> has-frost;
+    in property<string> schedule-state;
+    in property<string> until;
+    in property<string> finish;
+    in property<string> retry-note;
+    in property<string> edit-name;
+    in property<string> catalogue-count;
+    in property<string> events-dir;
+    in property<string> dlc-check;
+    in property<string> import-summary;
+    in property<bool> import-busy;
+    in property<bool> import-undo;
+    in-out property<string> notice;
+    in-out property<string> delay-text;
+    in-out property<string> inline-delay-key;
+    in-out property<string> inline-delay-text;
+    private property<string> delay-context: root.game.id + "/" + root.page + "/" + root.tab + (root.signed ? "/signed" : "/local") + (root.detail ? "/detail" : "");
+    changed delay-context => { root.inline-delay-key = ""; root.inline-delay-text = ""; }
+    pure callback delay-number(string) -> string;
+    callback set-delay(string, string, int, bool) -> string;
+    in-out property<string> glass-input;
+    in-out property<string> icon-input;
+    in-out property<string> highlight-input;
+ in-out property<bool> desk-open;
+ in-out property<int> desk-tab;
+ in-out property<int> desk-filter;
+ in-out property<int> platform-sort;
+ in property<bool> platform-previous;
+ in-out property<string> desk-search;
+ in property<string> desk-summary;
+ in property<bool> platform-detail;
+ in property<bool> session-active;
+ in property<bool> merge-ready;
+ in property<bool> key-on;
+ in property<bool> can-back;
+ in property<bool> can-forward;
+ in property<bool> filled;
+ in property<bool> mythics;
+ in property<color> completion-colour;
+ in property<color> completion-tint;
+ in-out property<string> colour-input;
+ in property<[DeskRow]> desk-rows;
+ in property<[DeskRow]> goal-items;
+ in-out property<string> new-goal;
+ callback desk(string,string);
+ changed desk-search=>{if root.desk-open{root.desk("filter","");}}
+
+ in-out property<bool> tools-open;
+ callback companion(string);
+ in property<bool> device-open;
+ in-out property<string> device-query;
+ in-out property<string> device-reply;
+ in-out property<int> device-index;
+ in property<[string]> device-titles;
+ in property<[string]> device-preview;
+ in property<int> device-step;
+ in property<int> device-minutes;
+ in property<string> device-message;
+ in property<string> device-key;
+ in property<string> device-id;
+ in property<image> device-code;
+ Timer{interval:1000ms;running:root.device-step>0;triggered=>{root.companion("tick");}}
+ in-out property<bool> legacy-redirect;
+ in-out property<bool> setup-open;
+ in-out property<bool> presence-ready;
+ in-out property<string> presence-text;
+ in-out property<bool> spoofing;
+ in-out property<string> spoof-title-id;
+ in-out property<string> spoof-status;
+ in-out property<bool> event-token-ready;
+ in-out property<string> event-token-status;
+ in-out property<string> event-token-input;
+ in-out property<bool> show-event-token;
+ in property<string> catalog-skipped-summary;
+ in property<string> profile-name;
+ in property<image> gamerpic;
+ in property<bool> picture-pending;
+ in property<bool> picture-ready;
+ in property<string> picture-error;
+ private property<bool> retry-picture: root.signed && !root.private-mode && root.picture-error!="" && !root.picture-pending;
+ out property<bool> show-picture:root.signed && !root.private-mode && root.picture-ready;
+ Timer{running:root.picture-pending;interval:140ms;triggered=>{root.tool("gamerpic-tick");}}
+ in property<string> stat-library-value;
+ in property<string> stat-library-sub;
+ in property<string> stat-mythics-value;
+ in property<string> stat-mythics-sub;
+ in property<string> stat-completed-value;
+ in property<string> stat-completed-sub;
+ in property<string> stat-completion-value;
+ in property<string> stat-completion-sub;
+ in property<string> totals-status;
+ in-out property<string> reference-gamertag;
+ in-out property<string> reference-title-id;
+ in-out property<bool> saved-queues-open;
+ in-out property<int> saved-queue-index;
+ in property<[string]> lineup-titles;
+ in-out property<int> lineup-index;
+ in-out property<string> lineup-gap;
+ in property<string> lineup-status;
+ in property<bool> lineup-running;
+ in property<bool> lineup-paused;
+ in property<bool> lineup-resume;
+ in property<[UnlockRow]> unlock-rows;
+ in property<[UnlockRow]> queue-unlock-rows;
+ in property<int> failed-unlock-count;
+ in-out property<bool> export-open;
+ in-out property<int> insight-mode;
+ in property<[Fact]> insight-rows;
+ in-out property<int> tools-tab;
+ in-out property<bool> signed;
+ in-out property<bool> history-ready;
+ in-out property<bool> progress-only;
+ in-out property<int> saved-count;
+ in-out property<string> profile-points;
+ in-out property<bool> return-home;
+ in-out property<[Badge]> badges;
+ in property<[PackLine]> pack-lines;
+ in property<[PlanRow]> plan-rows;
+ in property<[string]> saved-queues;
+ in property<bool> read-failed;
+ in property<bool> game-running;
+ in property<bool> game-active;
+ in property<bool> other-active;
+ in property<bool> clear-armed;
+ in property<string> devices;
+ in property<string> kind;
+ in property<string> package;
+ in property<string> score-text;
+ in property<string> elapsed;
+ in property<string> recorded;
+ in property<string> timer-state;
+ in property<string> sync-note;
+ in property<string> gained;
+ in property<string> queue-count;
+ in property<string> plan-speed;
+ in property<string> plan-time;
+ in property<string> next-goal;
+ in property<string> plan-empty;
+ in-out property<string> lookup-id;
+ in-out property<string> queue-search;
+ in-out property<bool> building;
+ callback session-cmd(string,string);
+ Timer{interval:1000ms;running:true;triggered=>{root.session-cmd("tick","");}}
+ in-out property<length> badge-scroll;
+ callback badge-move();
+ changed badge-scroll=>{root.badge-move();}
+ private property<bool> live-library:root.signed && root.history-ready;
+ private property<bool> xbox-list:root.page==0 || root.page==6;
+ in-out property<bool> pinned;
+ in-out property<bool> compact;
+ in-out property<int> progress-filter;
+ in-out property<string> cache-summary;
+ in-out property<bool> login-options;
+ in-out property<string> client-id;
+ in-out property<bool> saved-login;
+ in-out property<bool> remember-login: true;
+ in-out property<string> xbox-label;
+ in-out property<string> report-names;
+ in-out property<bool> job-busy;
+ in-out property<string> job-text;
+ in-out property<string> product;
+ in-out property<string> store-name;
+ in-out property<string> store-title-id;
+ in-out property<string> research-text;
+ in-out property<bool> tracking;
+ in property<[Fact]> store-rows;
+ in property<[Fact]> comparison-rows;
+ in property<[Fact]> queue-rows;
+ callback tool(string);
+ callback queue(string,bool);
+ Timer{interval:125ms;running:root.job-busy;triggered=>{root.tool("dispatch");}}
+ title:"Achievement Labs   /   Classic    0.9.7   ·   Xbox Sync   /   Session Planner";
+ default-font-family:"Segoe UI";default-font-size:14px;
+ preferred-width:1440px;preferred-height:900px;min-width:1080px;min-height:685px;background:#0d1119;
+ in property <[Entry]> rows;
+ in property <Entry> hero;
+ in property <image> backdrop;
+ in property <bool> has-backdrop;
+ in property <string> total;
+ in property <string> points;
+ in property <string> trophies;
+ in property <string> complete;
+ in property <string> marked;
+ in property <string> source-label;
+ in property <string> result-count;
+ in property <string> heading;
+ in-out property <int> page;
+ in-out property <string> query;
+ in-out property <int> sort;
+ in-out property <int> filter;
+ in property <[string]> filters;
+ in property <[SwitchRow]> catalog-platforms;
+ in property <string> platform-count:"All platforms";
+ in-out property<bool> choose-platforms;
+ in-out property<bool> only-totals;
+ in-out property<bool> only-defined;
+ in-out property<bool> catalog-auto;
+ in-out property<bool> stat-inspector;
+ in property<bool> definition-view;
+ in property<string> stat-report;
+ in-out property<string> stats-lookup;
+ callback workspace(string,int);
+ callback release-command(string);
+ in property<bool> release-auto;
+ in property<bool> release-chosen;
+ in property<bool> release-ready;
+ in property<bool> release-installed;
+ in property<bool> release-busy;
+ in property<string> release-status;
+ Timer{interval:220ms;running:root.release-busy;triggered=>{root.release-command("poll");}}
+ callback poll-mirror();
+ in property<bool> mirror-read-active;
+ Timer{interval:400ms;running:root.mirror-read-active;triggered=>{root.poll-mirror();}}
+ in-out property<string> player-tag;
+ in property<string> player-label;
+ in property<[DeskRow]> player-rows;
+ in-out property<bool> exclude-zero;
+ in-out property<bool> exclude-360;
+ in-out property<bool> backup-open;
+ callback legacy-cmd(string,int);
+ in-out property<bool> legacy-open;
+ in property<int> legacy-mode;
+ in property<bool> legacy-loading;
+ in property<bool> legacy-detail;
+ in property<bool> legacy-selected;
+ in property<bool> legacy-running;
+ in property<string> legacy-heading;
+ in property<string> legacy-status;
+ in property<[DeskRow]> legacy-rows;
+ in-out property<string> legacy-query;
+ in-out property<string> legacy-note;
+ in property<string> legacy-picked;
+ Timer{running:root.legacy-loading;interval:200ms;triggered=>{root.legacy-cmd("poll",0);}}
+ in property<bool> backup-selected;
+ in property<bool> backup-busy;
+ in property<string> backup-label;
+ Timer{interval:300ms;running:root.backup-busy;triggered=>{root.workspace("backup-tick",0);}}
+ Timer{interval:10000ms;running:root.catalog-auto;triggered=>{root.workspace("clock",0);}}
+ in-out property <string> status;
+ in-out property <length> scroll <=> list.content-y;
+ changed scroll=>{root.cover-scroll();}
+ in-out property <bool> detail;
+ in-out property <int> tab;
+ in property <Entry> game;
+ in property <[Fact]> facts;
+ in property <string> explanation;
+ in-out property <string> notes;
+ in property <bool> remote;
+ in property <string> wall;
+ callback navigate(int);
+ callback refresh();
+ callback change();
+ callback action(string);
+ callback select-game(string);
+ callback mark(string);
+ callback show-tab(int);
+ in-out property<string> fact-query;
+ callback search-facts();
+ callback cover-scroll();
+
+ in property<[image]> brand-icons;
+ in property<string> choice;
+ in-out property<int> settings-tab;
+ in-out property<int> group-open:0;
+ in-out property<bool> mirror-open;
+ in-out property<bool> watch-options;
+ in property<bool> watch-active;
+ in property<bool> watch-paused;
+ in property<string> watch-target;
+ in property<string> watch-status;
+ in property<string> watch-xbox-file;
+ in property<string> watch-other-file;
+ in property<[DeskRow]> watch-history;
+ in-out property<int> watch-source;
+ in-out property<int> watch-direction;
+ Timer{interval:650ms;running:root.watch-active && !root.watch-paused;triggered=>{root.classic("watch-tick","");}}
+ in-out property<bool> mirror-mapping;
+ in-out property<bool> mirror-pc-first:false;
+ in-out property<bool> mirror-remap:false;
+ in property<bool> mirror-pinned;
+ in property<int> mirror-maps;
+ in-out property<bool> mirror-extras;
+ in property<int> mirror-extra-count;
+ in-out property<string> mirror-hint;
+ in property<bool> mirror-scanning;
+ Timer{interval:100ms;running:root.mirror-scanning;triggered=>{root.classic("poll-pairs","");}}
+ in property<[string]> mirror-left;
+ in property<[string]> mirror-right;
+ in-out property<int> left-index:-1;
+ in-out property<int> right-index:-1;
+ in property<[DeskRow]> mirror-games;
+ in property<[string]> mirror-names;
+ in-out property<int> mirror-index;
+ in-out property<string> mirror-query;
+ in-out property<bool> mirror-diff;
+ in property<[DeskRow]> mirror-rows;
+ callback classic(string,string);
+ private property <length> rail:root.width<1200px?196px:224px;
+ private property <length> pad:root.width<1250px?18px:25px;
+ private property <length> banner-h: min(183px,max(150px,root.height * 0.196));
+ private property <bool> big:root.width>=1300px;
+ private property <bool> collection:page<=4 || page==6;
+ private property <bool> has-hero:false;
+ private property <length> after:76px;
+ private property <length> bar-y:xbox-list ? after + 160px : after + 42px;
+ function go-tab(index:int) {root.tool("account");root.tools-tab=index;if index==4{root.tool("platforms");}}
+ function show-list(p:int,f:int){root.navigate(p);if f!=0{root.filter=f;root.change();}}
+ function show-grp(i:int){if i==0{root.navigate(0);}else{root.classic("platform",i==1?"1":i==2?"3":i==3?"5":i==4?"2":"4");}}
+ function open-current(t:int) {
+   if root.detail {root.show-tab(t); return;}
+   if root.page==7 && root.hero.id!="" {root.select-game(root.hero.id);root.show-tab(t);return;}
+    if !root.collection {root.navigate(0);}
+    if root.rows.length==0 {root.status="Choose a game in the library first.";}
+    else {
+      root.classic("reopen",""); root.select-game(root.choice);
+      root.show-tab(t);
+    }
+ }
+ Rectangle{x:0;y:0;width:root.width;height:root.height;background:root.oled?#000:#0b141a;}
+    if root.session-wide:Image{x:root.rail;y:0;width:root.width - root.rail;height:root.height;image-fit:cover;source:root.session-art;opacity:min(0.5,root.glass-amount * 0.008);}
+    if !root.session-wide && !root.oled && root.has-frost && (root.keep-art || root.detail || root.page==5):Image{x:root.rail;y:0;width:root.width - root.rail;height:root.height;image-fit:cover;source:root.frost;opacity:root.glass-amount * 0.008;}
+    Rectangle{x:0;y:0;width:root.rail;height:100%;background:root.oled?#000:#111720;
+   Rectangle{x:parent.width - 1px;width:1px;height:100%;background:#262f39;}
+   Rectangle{x:17px;y:20px;width:35px;height:35px;background:#67e7b6;border-radius:10px;Icon{x:6px;y:6px;source:@image-url("../assets/logo.svg");width:23px;height:23px;colorize:#113529;}}
+   Txt{x:63px;y:15px;height:24px;text:"Achievement";font-size:17px;font-weight:700;}
+   Txt{x:63px;y:36px;height:20px;text:"Labs";font-size:17px;color:#67ebbc;font-weight:700;}
+   private property <length> unit:min(39px,(self.height - 185px)/16);
+   private property <int> children:root.group-open==0?8:root.group-open<0?0:root.group-open==1?3:2;
+   Nav{x:11px;y:74px;width:parent.width - 22px;height:parent.unit;label:"Home";glyph:@image-url("../assets/home.svg");selected:root.page==7;hit=>{root.navigate(7);}}
+   for platform[i] in ["Xbox","Steam","Epic Games","Ubisoft","EA Play","GOG Galaxy"]:Rectangle{
+      x:11px;y:77px + (i + 1 + (root.group-open>=0 && root.group-open<i?parent.children:0))*parent.unit;
+      width:parent.width - 22px;height:parent.unit;
+      background:group-touch.has-hover?#202d39:transparent;border-radius:8px;
+      Rectangle{x:12px;y:(parent.height - 20px)/2;width:20px;height:20px;clip:true;border-radius:5px;background:i==2?#f5f7fb:transparent;
+        Image{source:root.brand-icons[i];width:100%;height:100%;image-fit:contain;}}
+      Txt{x:44px;height:parent.height;text:platform;font-weight:600;color:root.group-open==i?#ecfff8:#c6d0dc;}
+      Icon{x:parent.width - 27px;y:(parent.height - 14px)/2;width:14px;height:14px;source:root.group-open==i?@image-url("../assets/down.svg"):@image-url("../assets/chev.svg");}
+      accessible-role:button;accessible-label:platform;
+      group-touch:=TouchArea{mouse-cursor:pointer;clicked=>{root.group-open=root.group-open==i?-1:i;}}
+   }
+   for item[j] in (root.group-open==0?["Library","Achievements","Game session","Xbox 360","GFWL","Statistics","Title catalog","Tools"]:root.group-open<0?[]:root.group-open==1?["Library","Import snapshots","Scan folder"]:["Library","Import snapshots"]):Rectangle{
+      x:11px;y:77px + (root.group-open + j + 2)*parent.unit;
+      height:parent.unit;width:parent.width - 22px;border-radius:7px;
+      private property<bool> on:root.group-open==0 && (root.detail ? ((j==1 && root.tab!=1 && root.tab!=6) || (j==2 && root.tab==6) || (j==5 && root.tab==1)) : ((j==0 && root.xbox-list && root.filter!=4 && root.filter!=3) || (j==3 && root.xbox-list && root.filter==4) || (j==4 && root.xbox-list && root.filter==3) || (j==6 && root.page==3) || (j==7 && root.page==8)));
+   background:on?#1c3e36:sub.has-hover?#202a37:transparent;
+      Rectangle{x:21px;y:on?6px:0px;width:on?3px:1px;height:parent.height - self.y * 2;border-radius:2px;background:on?#73e8bb:#303c4b;}
+      Txt{x:44px;width:parent.width - 48px;height:parent.height;text:item;color:parent.on?#82efc6:#bac7d6;font-weight:parent.on?600:400;font-size:13px;}
+      accessible-role:button;accessible-label:item;
+      sub:=TouchArea{mouse-cursor:pointer;clicked=>{
+        if root.group-open!=0{if j==0{root.show-grp(root.group-open);}else{root.show-grp(root.group-open);root.desk(j==2?"steam":"platform-import","");}}
+        else if j==1 || j==5{root.open-current(j==1?0:1);}
+    else if j==2{root.session-cmd("open","");}
+    else if j==6{root.show-list(3,0);}
+    else if j!=7{root.show-list(0,j==3?4:j==4?3:0);}
+    else{root.navigate(8);}
+      }}
+   }
+   Nav{x:11px;y:80px + (7 + parent.children)*parent.unit;width:parent.width - 22px;height:parent.unit;glyph:@image-url("../assets/layers.svg");label:root.watch-active?(root.watch-paused?"Mirror paused":"●   Monitoring"):root.width<1200px?"Mirror":"Achievement Mirror";hit=>{if root.watch-active{root.classic("watch-options","");}else{if root.page==6{root.navigate(0);} root.open-current(0);if root.detail{root.classic("mirror","");}}}}
+   Rectangle{x:19px;y:parent.height - 95px;width:parent.width - 38px;height:1px;background:#2c3542;}
+   Nav{x:11px;y:parent.height - 86px;width:parent.width - 22px;height:36px;label:"Settings";glyph:@image-url("../assets/settings.svg");selected:root.page==5;hit=>{root.navigate(5);}}
+   Nav{x:11px;y:parent.height - 47px;width:parent.width - 22px;height:36px;label:"About";glyph:@image-url("../assets/books.svg");selected:root.page==9;hit=>{root.navigate(9);}}
+ }
+ body:=Rectangle{visible:!root.detail;x:root.rail + root.pad;width:root.width - self.x - root.pad;height:root.height;
+   Btn{x:0;y:20px;width:33px;height:35px;label:"←";opacity:root.can-back?1:0.38;hit=>{if root.can-back{root.desk("back","");}}}
+   Btn{x:39px;y:20px;width:33px;height:35px;label:"→";opacity:root.can-forward?1:0.38;hit=>{if root.can-forward{root.desk("forward","");}}}
+   Txt{x:87px;y:14px;height:46px;width:parent.width - (root.big?630px:488px);text:root.heading;font-weight:700;font-size:24px;}
+   if root.big:Btn{x:parent.width - 525px;y:19px;width:128px;height:37px;label:"Open export";hit=>{root.action("snapshot");}}
+   Btn{x:parent.width - 388px;y:19px;width:97px;height:37px;label:"Tools";selected:root.page==8;hit=>{root.navigate(8);}}
+   Btn{x:parent.width - 282px;y:19px;width:136px;height:37px;label:root.signed?"Xbox account":"Connect Xbox";strong:!root.signed;hit=>{
+     if root.signed { root.tool("account"); }
+     else if root.job-busy { root.status="A request is already in progress."; }
+     else if root.saved-login { root.tool("retry-login"); }
+     else { root.tool("connect-windows"); }
+   }}
+   account-pill:=Rectangle{x:parent.width - 137px;y:21px;width:137px;height:33px;border-radius:18px;background:root.signed?#1c3b32:#202b39;
+     private property<bool> avatar:root.show-picture && root.page!=7;
+     if account-pill.avatar:ProfilePicture{x:3px;y:3px;width:27px;height:27px;portrait:root.gamerpic;}
+     if !account-pill.avatar:Rectangle{x:12px;y:13px;width:7px;height:7px;border-radius:4px;background:root.signed?#6be5af:#8fa4bf;}
+     Txt{x:parent.avatar?37px:25px;width:parent.width - self.x - 8px;height:parent.height;text:parent.avatar?root.profile-name:root.signed?"Connected":root.source-label;color:root.signed?#8ef3bf:#c0ccda;font-size:12px;overflow:elide;}
+   }
+  if root.has-hero:Rectangle{x:0;y:81px;width:parent.width;height:root.banner-h;clip:true;border-radius:15px;background:@linear-gradient(116deg,#1d3740,#102830 48%,#367b73);
+   if !root.has-backdrop && root.hero.has-art && !root.oled && root.wall-mode!=2:Rectangle{x:parent.width - self.width - 16px;y:10px;width:self.height;height:parent.height - 20px;clip:true;border-radius:12px;
+       Image{source:root.hero.art;width:100%;height:100%;image-fit:cover;}
+     }
+     if root.has-backdrop && !root.oled && root.wall-mode==1:Image{x:parent.width * 0.235;width:76.5%;height:100%;source:root.backdrop;image-fit:cover;}
+   Rectangle{width:100%;height:100%;background:@linear-gradient(90deg,#081420 0%,#0a1421 23.8%,#0c1826a0 39%,#0b142207 68%);}
+   Rectangle{width:100%;height:100%;background:@linear-gradient(0deg,#060d1b53,transparent 58%);}
+   Label{x:28px;y:parent.height * 0.108;height:17px;color:#69efc4;text:root.hero.played=="—"?"FEATURED GAME":"LAST PLAYED";letter-spacing:1.7px;}
+   Txt{x:27px;y:parent.height * 0.215;height:parent.height * 0.23;width:parent.width * 0.75;text:root.hero.title;font-size:min(37px,root.banner-h * 0.17);font-weight:700;}
+   Icon{x:29px;y:parent.height * 0.485;height:17px;width:17px;source:@image-url("../assets/trophy.svg");colorize:#f5cf7a;}
+   Txt{x:55px;y:parent.height * 0.485 - 2px;height:20px;text:root.hero.count + " achievements     ·     " + root.hero.score + " G     ·     " + root.hero.platform;color:#e3e8ec;font-size:14px;}
+   Btn{x:28px;y:parent.height * 0.693; height:min(39px,root.banner-h * 0.235);width:176px;strong:true;label:"View achievements";hit=>{root.select-game(root.hero.id);}}
+   Rectangle{width:parent.width;height:parent.height;border-radius:15px;border-width:1px;border-color:#ffffff20;}
+  }
+  if root.collection:Rectangle{y:root.after;width:100%;height:root.xbox-list?204px:88px;
+    Label{x:3px;y:0;height:34px;text:root.page==3?"TITLE SEARCH":root.page==4?"NOTES":"XBOX LIBRARY";color:#80dfbe;}
+    Muted{x:root.page==3?110px:112px;y:0;height:34px;text:root.result-count+(root.result-count=="1"?" title":" titles")+(root.page==6 && root.saved-count>0 && root.query=="" && root.filter==0?"    ·    "+root.saved-count+" saved":"");}
+    if root.page==3:Btn{x:parent.width - 597px;y:0px;width:160px;height:33px;label:"With definitions";selected:root.only-defined;hit=>{root.only-defined=!root.only-defined;root.change();}}
+    if root.page==3:Btn{x:parent.width - 427px;y:0px;width:154px;height:33px;label:"Known totals";selected:root.only-totals;hit=>{root.only-totals=!root.only-totals;root.change();}}
+    if root.xbox-list && (root.filter==4 || root.filter==3 || root.filter==6 || root.filter==7):Btn{x:parent.width - 597px;y:0px;width:160px;height:33px;label:root.filter==4?"Profile browser":root.filter==3?"GFWL games":"Date review";hit=>{root.legacy-cmd("open",root.filter);}}
+    if root.page==0||root.page==6:Btn{x:parent.width - 427px;y:0;width:154px;height:33px;label:root.job-busy&&root.page==6?"Stop scan":"Fill missing totals";hit=>{if root.page==6{root.tool("fill-totals");}else{root.classic("totals","");}}}
+    Btn{x:parent.width - 264px;y:0;width:154px;height:33px;label:"Export list";hit=>{root.export-open=true;}}
+    Btn{x:parent.width - 101px;y:0;width:101px;height:33px;label:"Refresh";hit=>{if root.page==6{root.tool("history");}else if root.page==3{root.change();}else{root.refresh();}}}
+    if root.xbox-list:HorizontalLayout{x:0;y:40px;width:parent.width;height:88px;spacing:12px;
+      StatCard{heading:"XBOX LIBRARY";value:root.stat-library-value;sub:root.stat-library-sub;}
+      StatCard{heading:"MYTHICS EARNED";value:root.stat-mythics-value;sub:root.stat-mythics-sub;}
+      StatCard{heading:"FULLY COMPLETED";value:root.stat-completed-value;sub:root.stat-completed-sub;}
+      StatCard{heading:"ACHIEVEMENT COMPLETION";value:root.stat-completion-value;sub:root.stat-completion-sub;}
+    }
+    if root.xbox-list:Muted{x:2px;y:134px;width:parent.width - 4px;height:20px;font-size:12px;text:root.totals-status!=""?root.totals-status:"Fill missing totals checks titles without cached achievement totals.";}
+    Rectangle{x:0;y:root.xbox-list?160px:43px;width:parent.width - 402px;height:38px;border-radius:8px;background:#141d29;border-color:find.has-focus ? #50c49c : #2b394a;border-width:1px;
+     Icon{x:14px;y:10px;source:@image-url("../assets/search.svg");}
+     if find.text=="":Muted{x:43px;height:parent.height;text:"Search Xbox games or title ID…";}
+     find:=TextInput{x:43px;width:parent.width - 80px;height:parent.height;color:white;vertical-alignment:center;single-line:true;text<=>root.query;edited=>{root.change();}accepted=>{if root.rows.length>0{root.select-game(root.rows[0].id);}}}
+     if find.text!="":Rectangle{x:parent.width - 35px;width:32px;height:100%;Icon{source:@image-url("../assets/close.svg");}TouchArea{mouse-cursor:pointer;clicked=>{root.query="";root.change();}}}
+    }
+    if root.page!=3:ComboBox{x:parent.width - 391px;y:root.xbox-list?160px:43px;width:195px;height:38px;model:root.filters;current-index<=>root.filter;selected(value)=>{root.change();}}
+    if root.page==3:Btn{x:parent.width - 391px;y:43px;width:195px;height:38px;label:root.platform-count+"   ▾";selected:root.platform-count!="All platforms";hit=>{root.choose-platforms=true;}}
+    ComboBox{x:parent.width - 184px;y:root.xbox-list?160px:43px;width:184px;height:38px;model:["Recently played","Title  A–Z","Title  Z–A","Completion","Gamerscore","Earned","Remaining"];current-index<=>root.sort;selected(value)=>{root.change();}}
+  }
+  grid:=Rectangle{x:0;y:root.bar-y + 46px;height:parent.height - self.y - 17px;width:parent.width;visible:root.collection;
+   background:#131b25;border-radius:10px;border-color:#26313f;border-width:1px;clip:true;
+   private property <length> actions:root.big?351px:288px;
+   private property <length> end:self.width - self.actions - 23px;
+   private property <length> progress:self.end - (root.big?306px:245px);
+   Label{x:18px;y:0;height:33px;text:"GAME";}
+   Label{x:grid.progress;y:0;height:33px;text:"PROGRESS";}
+   Label{x:grid.end - 113px;y:0;height:33px;text:"TITLE ID";}
+   Label{x:grid.end;y:0;height:33px;text:"ACTIONS";}
+   Rectangle{y:33px;width:parent.width;height:1px;background:#29313f;}
+   list:=ListView{ x:1px;y:34px;width:parent.width - 2px;height:parent.height - 35px;
+    for row in root.rows:Rectangle{
+      height:70px;width:grid.width - 14px;
+      background:hit.has-hover ? #202b38 : root.filled&&row.percent==100?root.completion-tint:transparent;
+      Rectangle{x:13px;width:parent.width - 17px;height:1px;y:69px;background:#242e3a;}
+      Rectangle{x:15px;y:10px;width:49px;height:49px;border-radius:7px;clip:true;background:row.shade;
+       if row.has-art:Image{width:100%;height:100%;source:row.art;image-fit:cover;}
+       if !row.has-art:Txt{width:100%;height:100%;text:row.initials;horizontal-alignment:center;font-weight:700;font-size:17px;}
+      }
+      Txt{x:76px;y:11px;height:24px;width:grid.progress - 120px;text:row.title;font-weight:600;font-size:15px;}
+      Muted{x:76px;y:36px;height:20px;width:grid.progress - 120px;text:row.platform+(row.score=="—"?"":"   ·   "+row.score+" G");font-size:12px;}
+      hit:=TouchArea{x:0;width:grid.end - 4px;mouse-cursor:pointer;clicked=>{root.select-game(row.id);}}
+      Rectangle{x:grid.progress - 40px;width:32px;height:parent.height;
+        Icon{x:5px;y:26px;width:17px;height:17px;source:@image-url("../assets/star.svg");colorize:row.starred ? #ffcf69 : star.has-hover ? #e4e7ef : #647187;}
+        star:=TouchArea{mouse-cursor:pointer;clicked=>{root.mark(row.id);}}
+      }
+      SupportMark{x:grid.progress;y:4px;height:20px;width:root.big?158px:127px;code:row.support;font-size:root.big?12px:11px;}
+     Txt{x:grid.progress;y:24px;height:22px;width:root.big?146px:101px;text:row.count+(row.percent<0?"":"  ·  "+row.percent+"%");font-size:root.big?13px:12px;color:row.percent==100?root.completion-colour:row.percent<0?#a3afbf:#d7e5ef;font-weight:600;}
+     if row.percent>=0:Meter{done:root.completion-colour;x:grid.progress;y:51px;width:root.big?144px:96px;percent:row.percent;}
+     if row.percent<0:Muted{x:grid.progress;y:44px;width:root.big?144px:108px;height:19px;text:root.signed?"Open for totals":"Total unknown";font-size:11px;}
+     if root.mythics&&row.base-done:Icon{x:grid.end - (root.big?151px:144px);y:24px;width:21px;height:21px;source:@image-url("../assets/mythic.svg");colorize:root.completion-colour;}
+      Txt{x:grid.end - 113px;height:parent.height;width:106px;text:row.id;font-size:13px;color:#c4cfe0;}
+      Btn{x:grid.end;y:18px;width:root.big?126px:106px;height:34px;label:"Game session";hit=>{root.session-cmd("lookup",row.id);}}
+     Btn{x:grid.end + (root.big?133px:111px);y:18px;width:root.big?131px:110px;height:34px;strong:true;label:"Achievements";hit=>{root.select-game(row.id);if root.tab!=0{root.show-tab(0);}}}
+     Btn{x:grid.end + (root.big?271px:226px);y:18px;width:root.big?77px:59px;height:34px;label:"Stats";hit=>{root.select-game(row.id);root.show-tab(1);}}
+    }
+   }
+   if root.rows.length==0:Muted{x:20px;y:46px;width:parent.width - 40px;height:52px;horizontal-alignment:center;text:root.query!=""||root.filter!=0?"No games match this search.":root.page==4?"Open any game and save a research note to see it here.":root.page==1?"Select a star beside a game to add it here.":root.page==2?"Completed games will appear here.":"Open a library snapshot or browse the built-in Xbox catalogue.";}
+   if root.rows.length==0:Btn{x:(parent.width - 168px)/2;y:101px;width:168px;label:root.filter!=0||root.query!=""?"Clear filters":"Open snapshot";hit=>{if root.filter!=0||root.query!=""{root.filter=0;root.query="";root.change();}else{root.action("snapshot");}}}
+  }
+  if root.page==7:home-scroll:=ScrollView{x:0;y:74px;width:parent.width;height:parent.height - 84px;content-height:root.hero.id!=""?820px:630px;
+   Rectangle{x:0;y:0;width:home-scroll.width - 14px;height:root.hero.id!=""?810px:620px;
+    // Top profile banner
+    Rectangle{x:0;y:0;width:parent.width;height:78px;border-radius:14px;background:#131d28;border-width:1px;border-color:#263544;
+     Rectangle{x:18px;y:14px;width:50px;height:50px;border-radius:25px;background:#1b3c34;border-width:1px;border-color:#53c89e;
+      if !root.show-picture:Image{x:11px;y:11px;width:28px;height:28px;source:root.brand-icons[0];image-fit:contain;}
+      if root.show-picture:ProfilePicture{x:1px;y:1px;width:48px;height:48px;portrait:root.gamerpic;}
+     }
+     Txt{x:82px;y:13px;height:28px;width:parent.width - 110px;text:root.signed?(root.private-mode?"Xbox connected":root.profile-name):"Achievement Labs";font-size:21px;font-weight:700;}
+     Muted{x:82px;y:44px;height:20px;width:parent.width - (root.retry-picture ? 258px : 110px);text:root.retry-picture ? root.picture-error : root.picture-pending && !root.private-mode ? "Loading gamerpic…" : "Connected accounts and local game services";color:root.retry-picture ? #efc783 : #9fb0c4;font-size:13px;}
+     if root.retry-picture:Btn{x:parent.width - 166px;y:21px;width:148px;height:36px;label:"Retry gamerpic";hit=>{root.tool("profile");}}
+    }
+    // 4 Stat cards matching C# Home
+    HorizontalLayout{x:0;y:90px;width:parent.width;height:90px;spacing:12px;
+     StatCard{heading:"XBOX LIBRARY";value:root.stat-library-value;sub:root.stat-library-sub;}
+     StatCard{heading:"MYTHICS EARNED";value:root.stat-mythics-value;sub:root.stat-mythics-sub;}
+     StatCard{heading:"FULLY COMPLETED";value:root.stat-completed-value;sub:root.stat-completed-sub;}
+     StatCard{heading:"ACHIEVEMENT COMPLETION";value:root.stat-completion-value;sub:root.stat-completion-sub;}
+    }
+    // Row 1: Xbox + Steam
+    Rectangle{x:0;y:192px;width:(parent.width - 12px)/2;height:186px;border-radius:13px;background:#131d28;border-width:1px;border-color:#263645;
+     if !root.show-picture:Image{x:18px;y:18px;width:38px;height:38px;source:root.brand-icons[0];image-fit:contain;}
+     if root.show-picture:ProfilePicture{x:18px;y:18px;width:38px;height:38px;portrait:root.gamerpic;}
+     Label{x:68px;y:16px;height:16px;text:"XBOX";color:#78e6bc;}
+     Txt{x:68px;y:34px;height:22px;width:parent.width - 84px;font-weight:600;font-size:14px;text:root.signed?(root.private-mode?"Xbox connected":root.profile-name + (root.profile-points!=""?" · " + root.profile-points + " G":"") + " · " + root.total + " titles"):"Not signed in · " + root.total + " titles";}
+     Txt{x:68px;y:58px;height:20px;width:parent.width - 84px;font-size:13px;font-weight:600;color:root.signed?#73e9bc:#9fb0c4;text:root.signed?"Connected to Xbox account":root.saved-login?"Saved sign-in ready":"Sign in to sync your live Xbox library";}
+     Muted{x:68px;y:81px;height:19px;width:parent.width - 84px;font-size:12px;text:root.signed?(root.live-library?"Live Xbox library loaded.":"Syncing Xbox library…"):"Local library: " + root.source-label;}
+     Muted{x:68px;y:103px;height:19px;width:parent.width - 84px;font-size:12px;color:root.event-token-ready?#8de8c6:#95a8b8;text:root.event-token-status;}
+     Btn{x:18px;y:134px;width:124px;height:36px;label:root.signed?"Xbox account":"Connect Xbox";hit=>{if root.signed{root.tool("account");}else if root.saved-login{root.tool("retry-login");}else{root.tool("connect-windows");}}}
+     Btn{x:150px;y:134px;width:130px;height:36px;label:"Open Xbox app";hit=>{root.tool("open-xbox");}}
+     Btn{x:288px;y:134px;width:120px;height:36px;strong:true;label:"Open library";hit=>{root.group-open=0;root.navigate(0);}}
+    }
+    Rectangle{x:(parent.width + 12px)/2;y:192px;width:(parent.width - 12px)/2;height:186px;border-radius:13px;background:#131d28;border-width:1px;border-color:#263645;
+     Image{x:18px;y:18px;width:38px;height:38px;source:root.brand-icons[1];image-fit:contain;}
+     Label{x:68px;y:16px;height:16px;text:"STEAM";color:#78e6bc;}
+     Txt{x:68px;y:34px;height:22px;width:parent.width - 84px;font-weight:600;font-size:14px;text:"Manifest scan & saved games";}
+     Paragraph{x:68px;y:60px;height:63px;width:parent.width - 84px;font-size:12px;text:"Scan installations or import Steam achievement JSON. Include the app ID or name the file after it, e.g. 620.json.";}
+     Btn{x:18px;y:134px;width:126px;height:36px;label:"Open Steam";hit=>{root.group-open=1;root.show-grp(1);}}
+    }
+    // Row 2: Epic Games + Ubisoft Connect
+    Rectangle{x:0;y:390px;width:(parent.width - 12px)/2;height:106px;border-radius:13px;background:#131d28;border-width:1px;border-color:#263645;
+     Label{x:18px;y:14px;height:16px;text:"EPIC GAMES";color:#78e6bc;}
+     Muted{x:18px;y:34px;height:20px;width:parent.width - 36px;font-size:12px;text:"Local installation and captured achievement data";}
+     Btn{x:18px;y:60px;width:142px;height:34px;label:"Open Epic Games";hit=>{root.group-open=2;root.show-grp(2);}}
+    }
+    Rectangle{x:(parent.width + 12px)/2;y:390px;width:(parent.width - 12px)/2;height:106px;border-radius:13px;background:#131d28;border-width:1px;border-color:#263645;
+     Label{x:18px;y:14px;height:16px;text:"UBISOFT CONNECT";color:#78e6bc;}
+     Muted{x:18px;y:34px;height:20px;width:parent.width - 36px;font-size:12px;text:"Local installation and captured game data";}
+     Btn{x:18px;y:60px;width:136px;height:34px;label:"Open Ubisoft";hit=>{root.group-open=3;root.show-grp(3);}}
+    }
+    // Row 3: EA Play + GOG Galaxy
+    Rectangle{x:0;y:508px;width:(parent.width - 12px)/2;height:106px;border-radius:13px;background:#131d28;border-width:1px;border-color:#263645;
+     Label{x:18px;y:14px;height:16px;text:"EA PLAY";color:#78e6bc;}
+     Muted{x:18px;y:34px;height:20px;width:parent.width - 36px;font-size:12px;text:"Your EA library and achievement progress";}
+     Btn{x:18px;y:60px;width:128px;height:34px;label:"Open EA Play";hit=>{root.group-open=4;root.show-grp(4);}}
+    }
+    Rectangle{x:(parent.width + 12px)/2;y:508px;width:(parent.width - 12px)/2;height:106px;border-radius:13px;background:#131d28;border-width:1px;border-color:#263645;
+     Label{x:18px;y:14px;height:16px;text:"GOG GALAXY";color:#78e6bc;}
+     Muted{x:18px;y:34px;height:20px;width:parent.width - 36px;font-size:12px;text:"Your GOG library and achievement progress";}
+     Btn{x:18px;y:60px;width:146px;height:34px;label:"Open GOG Galaxy";hit=>{root.group-open=5;root.show-grp(5);}}
+    }
+    // Bottom tile: LAST PLAYED
+    if root.hero.id!="":Rectangle{x:0;y:626px;width:parent.width;height:168px;clip:true;border-radius:15px;background:@linear-gradient(116deg,#1d3740,#102830 48%,#367b73);
+     if !root.has-backdrop && root.hero.has-art && !root.oled && root.wall-mode!=2:Rectangle{x:parent.width - self.width - 16px;y:10px;width:self.height;height:parent.height - 20px;clip:true;border-radius:12px;
+       Image{source:root.hero.art;width:100%;height:100%;image-fit:cover;}
+     }
+     if root.has-backdrop && !root.oled && root.wall-mode==1:Image{x:parent.width * 0.235;width:76.5%;height:100%;source:root.backdrop;image-fit:cover;}
+     Rectangle{width:100%;height:100%;background:@linear-gradient(90deg,#081420 0%,#0a1421 26%,#0c1826a0 45%,#0b142207 72%);}
+     Label{x:26px;y:18px;height:17px;color:#69efc4;text:root.hero.played=="—"?"FEATURED GAME":"LAST PLAYED";letter-spacing:1.7px;}
+     Txt{x:26px;y:38px;height:38px;width:parent.width * 0.72;text:root.hero.title;font-size:28px;font-weight:700;}
+     Icon{x:26px;y:82px;height:17px;width:17px;source:@image-url("../assets/trophy.svg");colorize:#f5cf7a;}
+     Txt{x:52px;y:80px;height:20px;text:root.hero.count + " achievements     ·     " + root.hero.score + " G     ·     " + root.hero.platform;color:#e3e8ec;font-size:14px;}
+     Btn{x:26px;y:114px;height:38px;width:176px;strong:true;label:"View achievements";hit=>{root.select-game(root.hero.id);}}
+     Rectangle{width:parent.width;height:parent.height;border-radius:15px;border-width:1px;border-color:#ffffff20;}
+    }
+   }
+  }
+  if root.page==8:Rectangle{y:80px;width:100%;height:parent.height - 92px;
+    for section[j] in ["Library","Xbox & reports","Play session","Data & appearance"]:Rectangle{
+      y:j*min(164px,parent.height/4);width:100%;height:min(152px,parent.height/4 - 10px);background:#141c27;border-radius:12px;border-color:#273240;border-width:1px;
+      Txt{x:16px;y:5px;height:32px;text:section;font-size:16px;font-weight:600;}
+      for b[i] in (j==0?["Title search","Favourites","Completed","Research notes","Open export","Compare libraries","Combine lists","Catalogue CSV"]:j==1?["Account","Store link to Title ID","Progress","Missing totals","Import reports","Nearest completion","By platform","Export totals"]:j==2?["Session changes","Tracked games","Floating tracker","Other platforms","Read Xbox presence","History","Current game","Tracker export"]:["Back up & restore","Appearance","Settings","Open data folder","Open library","Toggle compact","Open research","About"]):Btn{
+        x:16px + mod(i,4)*(parent.width - 24px)/4;y:42px + floor(i/4)*(parent.height - 47px)/2;
+        width:(parent.width - 24px)/4 - 8px;height:min(42px,(parent.height - 58px)/2);label:b;
+        hit=>{
+         if j==0 {
+          if i<4{root.navigate(i==0?3:i==3?4:i);}
+          else if i==4{root.action("snapshot");}else if i==5{root.go-tab(2);}else if i==6{root.desk("page","3");}else{root.navigate(3);root.classic("support","");}
+         }else if j==1{
+          if i<2{root.go-tab(i);}else if i==4{root.tool("many");}else if i==7{root.desk("totals","");}else{root.go-tab(4);if i==3{root.tool("audit");}else if i==5{root.tool("remaining");}}
+         }else if j==2{
+          if i<2{root.desk("page",i+"");}else if i==2{root.desk("overlay","");}else if i==3{root.desk("page","2");}
+          else if i==7{root.tool("tracking-export");}
+          else if !root.signed{root.go-tab(0);}else if i==4{root.go-tab(0);root.tool("presence");}else if i==5{root.tool(root.history-ready?"show-history":"history");}else if root.presence-ready{root.tool("active-game");}else{root.go-tab(0);root.tool("presence");}
+         }else{
+          if i==0{root.desk("page","4");}else if i==1{root.desk("page","5");}else if i==2{root.navigate(5);}else if i==3{root.action("folder");}else if i==4{root.navigate(0);}else if i==5{root.action("compact");root.navigate(0);}else if i==6{root.go-tab(2);}else{root.navigate(9);}
+         }
+        }
+      }
+    }
+  }
+  if root.page==9:Rectangle{y:83px;width:100%;height:parent.height - 108px;border-radius:14px;background:#141d29;
+    Label{x:30px;y:29px;height:21px;text:"ACHIEVEMENT LABS  /  CLASSIC    0.9.7";color:#78ecca;}
+    Txt{x:30px;y:66px;height:40px;text:"Your saved library";font-size:26px;font-weight:700;}
+    Paragraph{x:30px;y:108px;width:parent.width - 74px;height:70px;text:"Browse a saved library or connect Xbox. Open a game to see its achievements and statistics, compare reports or save notes. Settings → App checks signed Rust releases in a folder you choose.";}
+    for item[i] in [
+     {name:"Legacy games",desc:"Use the Xbox 360, GFWL and Windows 8 tools to inspect backups, compare dates and export reports."},
+     {name:"Connected Xbox",desc:"Connected actions can change account progress, presence and stats. Use the saved library for offline edits."},
+     {name:"Other platforms",desc:"Scan installs or import snapshots. Mirror can monitor one game pair and report changes while this app is open."},
+     {name:"Local planning",desc:"Queue timers send reminders. Pair a phone or Mac under Settings → Sync to review a game and return personal goals offline."}
+    ]:Rectangle{
+      x:30px;y:198px + i*min(85px,(parent.height - 287px)/4);width:parent.width - 60px;height:min(85px,(parent.height - 287px)/4);
+      Rectangle{x:0;y:0;width:100%;height:1px;background:#2c3949;}
+      Txt{x:0;height:parent.height;width:183px;text:item.name;font-weight:600;}
+      Paragraph{x:190px;height:parent.height;width:parent.width - 190px;text:item.desc;}
+    }
+    Btn{x:30px;y:parent.height - 65px;width:158px;label:"Open library";strong:true;hit=>{root.navigate(0);}}
+    Btn{x:199px;y:parent.height - 65px;width:173px;label:"Open snapshot";hit=>{root.action("snapshot");}}
+    Btn{x:383px;y:parent.height - 65px;width:173px;label:"Xbox account";hit=>{root.go-tab(0);}}
+  }
+  if root.page==5:settings:=Rectangle{x:0;y:81px;width:parent.width;height:parent.height - 98px;
+    for name[i] in ["Account","Sync","Library","App","Debug","Guides","Appearance","Data"]:Rectangle{
+        x:i * (parent.width - 165px)/8;y:0px;width:(parent.width - 165px)/8;height:41px;border-radius:6px;background:tab-touch.has-hover?#ffffff10:transparent;
+        Txt{height:36px;width:100%;horizontal-alignment:center;text:name;color:root.settings-tab==i?#ffffff:#a4b6c4;font-size:settings.width<925px?12px:14px;}
+        if root.settings-tab==i:Rectangle{x:8px;y:38px;height:2px;width:parent.width - 16px;background:root.accent;}
+        accessible-role:button;accessible-label:name;accessible-action-default=>{root.settings-tab=i;}
+        tab-touch:=TouchArea{mouse-cursor:pointer;clicked=>{root.settings-tab=i;root.forget-armed=false;root.status="";}}
+    }
+    Btn{x:parent.width - 147px;y:1px;width:145px;label:"Save all settings";strong:true;hit=>{root.configure("save","");}}
+if root.settings-tab==0:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:775px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:770px;
+Rectangle{x:0;y:4px;width:parent.width;height:470px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Account and event settings";}
+Paragraph{x:24px;y:52px;width:parent.width - 48px;height:24px;text:"Local tools Events folder (does not override the official achievement catalog)";font-size:13px;}
+Rectangle{x:22px;y:82px;width:parent.width - 156px;height:39px;background:#0b152060;border-radius:8px;border-color:#374550;border-width:1px;Muted{x:13px;width:parent.width - 26px;height:parent.height;text:root.events-dir==""?"Choose a local folder":root.private-mode?"Local folder selected":root.events-dir;}}
+Btn{x:parent.width - 124px;y:82px;width:102px;height:39px;label:"Browse…";hit=>{root.configure("events-dir","");}}
+Toggle{x:22px;y:128px;width:parent.width - 44px;label:root.switches[14].label;checked:root.switches[14].checked;change=>{root.configure("toggle",root.switches[14].key);}}
+Paragraph{x:24px;y:164px;width:parent.width - 48px;height:26px;text:"Request English Xbox game and achievement text. Turn off to use your Windows display language.";font-size:13px;}
+// Event token card matching C# Settings -> Account
+Rectangle{x:22px;y:200px;width:parent.width - 44px;height:252px;border-radius:12px;background:#0c1721c8;border-color:#2e424a;border-width:1px;
+Txt{x:18px;y:12px;height:24px;width:parent.width - 36px;font-size:16px;font-weight:600;text:"Event token";}
+Paragraph{x:18px;y:38px;width:parent.width - 36px;height:32px;text:"Retrieves an event token for the connected Xbox account using the Windows account broker. You can also paste a current token manually.";font-size:12px;}
+Rectangle{x:18px;y:76px;width:parent.width - 36px;height:38px;border-radius:8px;background:#0b131d;border-width:1px;border-color:ev-edit.has-focus?#56d7ad:#324352;
+  if ev-edit.text=="":Muted{x:12px;width:parent.width - 24px;height:parent.height;text:"Paste XBL3.0 x=... event token or retrieve automatically";font-size:12px;}
+  ev-edit:=TextInput{x:12px;width:parent.width - 24px;height:parent.height;vertical-alignment:center;color:#eef6ff;font-size:13px;single-line:true;input-type:root.show-event-token?InputType.text:InputType.password;text<=>root.event-token-input;accepted=>{root.configure("event-token-save","");}}
+}
+Muted{x:18px;y:122px;width:parent.width - 36px;height:20px;font-size:12px;color:root.event-token-ready?#82ebc4:#a6b6c6;text:root.event-token-status;}
+Toggle{x:16px;y:150px;width:240px;label:"Show event token";checked:root.show-event-token;change=>{root.show-event-token=!root.show-event-token;}}
+Btn{x:18px;y:196px;width:338px;height:38px;label:root.job-busy?"Retrieving…":"Retrieve event token for connected Windows account";hit=>{root.configure("event-token-refresh","");}}
+Btn{x:366px;y:196px;width:154px;height:38px;strong:true;label:"Save event token";hit=>{root.configure("event-token-save","");}}
+Btn{x:530px;y:196px;width:168px;height:38px;label:"Remove saved token";hit=>{root.configure("event-token-remove","");}}
+}
+}
+Rectangle{x:0;y:490px;width:parent.width;height:249px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Xbox account";}
+if root.show-picture:ProfilePicture{x:24px;y:58px;width:38px;height:38px;portrait:root.gamerpic;}
+Paragraph{x:root.show-picture?74px:24px;y:56px;width:parent.width - self.x - 24px;height:44px;text:root.signed?(root.private-mode?"Xbox connected":root.xbox-label):root.saved-login?"A saved sign-in is available on this PC.":"Connect your account to refresh Xbox history.";font-size:13px;}
+Btn{x:22px;y:108px;width:164px;height:37px;label:root.signed?"Check Xbox login":root.saved-login?"Retry sign-in":"Connect Xbox";strong:true;selected:false;hit=>{if root.signed {root.tool("profile");}else if root.saved-login{root.tool("retry-login");}else{root.tool("connect-windows");}}}
+Btn{x:195px;y:108px;width:155px;height:37px;label:"Open Xbox app";strong:false;selected:false;hit=>{root.tool("open-xbox");}}
+Btn{x:359px;y:108px;width:160px;height:37px;label:"Sign-in options";strong:false;selected:false;hit=>{root.tool("account");}}
+Btn{x:528px;y:108px;width:146px;height:37px;label:"Read presence";strong:false;selected:false;hit=>{root.tool("presence");}}
+Btn{x:22px;y:156px;width:131px;height:37px;label:"Disconnect";strong:false;selected:false;hit=>{if root.signed{root.tool("disconnect");}else{root.status="Already disconnected.";}}}
+Btn{x:162px;y:156px;width:208px;height:37px;label:root.forget-armed?"Confirm forget":"Forget saved sign-in";strong:false;selected:false;hit=>{if root.signed{root.status="Disconnect first to forget this sign-in.";}else if root.forget-armed{root.configure("forget","");root.forget-armed=false;}else{root.forget-armed=true;}}}
+Btn{x:379px;y:156px;width:159px;height:37px;label:"Open Xbox history";strong:false;selected:false;hit=>{root.navigate(6);if root.signed && !root.history-ready{root.tool("history");}}}
+Paragraph{x:24px;y:201px;width:parent.width - 48px;height:27px;text:"Disconnect keeps the saved login. Forget removes this app’s saved sign-in from this PC.";font-size:13px;}
+}
+}}
+
+if root.settings-tab==1:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:835px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:830px;
+Rectangle{x:0;y:4px;width:parent.width;height:root.details-open?368px:316px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Event catalogue updates";}
+Paragraph{x:24px;y:52px;width:parent.width - 48px;height:56px;text:"Use cached catalog data or enable checks on startup and hourly when idle. Custom imports are local and do not replace official entries. If a check fails, the previous catalog stays available.";font-size:13px;}
+Btn{x:269px;y:118px;width:218px;height:38px;label:root.catalog-auto?"Automatic checks on":"Automatic checks off";selected:root.catalog-auto;hit=>{root.workspace("catalog-auto",0);}}
+Btn{x:496px;y:118px;width:208px;height:38px;label:"Export session methods";hit=>{root.configure("methods","");}}
+Btn{x:22px;y:118px;width:236px;height:38px;label:root.job-busy?"Checking catalog…":"Check for catalog updates now";strong:false;selected:false;hit=>{root.configure("catalog-update","");}}
+Btn{x:22px;y:166px;width:210px;height:38px;label:root.import-busy?"Checking pack…":"Import event pack JSON…";hit=>{root.configure("import-pack","");}}
+Btn{x:241px;y:166px;width:152px;height:38px;label:"Check saved packs";hit=>{root.configure("verify-packs","");}}
+if root.import-undo:Btn{x:402px;y:166px;width:132px;height:38px;label:"Undo import";hit=>{root.configure("undo-pack","");}}
+Rectangle{x:22px;y:216px;width:parent.width - 44px;height:40px;border-radius:8px;background:#0b141dc8;border-color:#2d3d4a;border-width:1px;
+  Txt{x:16px;width:parent.width - 56px;height:parent.height;text:root.import-summary==""?"Custom packs and skipped entries":root.import-summary;font-size:13px;font-weight:600;}
+  Txt{x:parent.width - 36px;width:24px;height:parent.height;horizontal-alignment:center;text:root.details-open?"^":"⌄";font-size:15px;}
+  TouchArea{mouse-cursor:pointer;clicked=>{root.details-open=!root.details-open;}}
+}
+if root.details-open:Paragraph{x:24px;y:262px;width:parent.width - 48px;height:56px;text:root.import-summary + "  ·  " + (root.catalog-skipped-summary!=""?root.catalog-skipped-summary:"0 skipped entries.");font-size:12px;}
+Paragraph{x:24px;y:parent.height - 42px;width:parent.width - 48px;height:28px;text:root.catalogue-count;font-size:13px;}
+}
+Rectangle{x:0;y:root.details-open?388px:336px;width:parent.width;height:239px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"DLC and title-update sections";}
+Toggle{x:22px;y:56px;width:parent.width - 44px;label:root.switches[19].label;checked:root.switches[19].checked;change=>{root.configure("toggle",root.switches[19].key);}}
+Paragraph{x:24px;y:94px;width:parent.width - 48px;height:44px;text:"Refresh downloads public DLC and hub lists. Daily downloads are optional. Invalid data keeps the last good copy. Reopen a game to see new groups.";font-size:13px;}
+Btn{x:22px;y:146px;width:198px;height:37px;label:"Refresh DLC catalogue";strong:false;selected:false;hit=>{root.configure("refresh-dlc","");}}
+Toggle{x:440px;y:146px;width:parent.width - 462px;label:root.switches[21].label;checked:root.switches[21].checked;change=>{root.configure("toggle",root.switches[21].key);}}
+Btn{x:229px;y:146px;width:195px;height:37px;label:root.job-busy?"Cancel request":"Sync Xbox history";strong:false;selected:false;hit=>{if root.job-busy{root.tool("cancel");}else{root.tool("history");}}}
+Paragraph{x:24px;y:191px;width:parent.width - 48px;height:27px;text:root.dlc-check==""?"Using bundled groups until the next check.":root.dlc-check;font-size:13px;}
+}
+Rectangle{x:0;y:root.details-open?643px:591px;width:parent.width;height:169px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Mobile sync and Mac pairing";}
+Paragraph{x:24px;y:56px;width:parent.width - 48px;height:44px;text:root.private-mode?"Turn off privacy mode to share an offline checklist.":"Share a single saved game by file and QR code. Review and add goals from your phone or Mac. Sign-in details stay on this PC.";font-size:13px;}
+Btn{x:405px;y:108px;width:207px;height:37px;label:"Pair phone or Mac";strong:!root.private-mode;hit=>{if !root.private-mode{root.companion("open");}}}
+Btn{x:22px;y:108px;width:177px;height:37px;label:"Export loaded reports";strong:false;selected:false;hit=>{root.configure("all-reports","");}}
+Btn{x:208px;y:108px;width:184px;height:37px;label:"Backup and restore";strong:false;selected:false;hit=>{root.desk("page","4");}}
+}
+}}
+
+if root.settings-tab==2:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:654px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:649px;
+Rectangle{x:0;y:4px;width:parent.width;height:403px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Library completion appearance";}
+Toggle{x:22px;y:56px;width:parent.width - 44px;label:"Show Mythic icon for completed base games";checked:root.mythics;change=>{root.desk("mythic","");}}
+Toggle{x:22px;y:96px;width:parent.width - 44px;label:"Highlight 100% completed games, including DLC and title updates";checked:root.filled;change=>{root.desk("fill","");}}
+Paragraph{x:24px;y:136px;width:parent.width - 48px;height:44px;text:"Completion uses verified progress and known groups. A gamerscore total alone cannot prove completion.";font-size:13px;}
+for name[k] in ["Mythic icon colour","100% completion background"]:Muted{x:22px + k * (parent.width / 2 - 15px);y:185px;height:23px;width:parent.width / 2 - 30px;text:name;}
+Field{x:22px;y:185px + 27px;width:parent.width / 2 - 29px;height:39px;value<=>root.icon-input;hint:"#70C98A";accepted=>{root.configure("save","");}}
+Field{x:parent.width / 2 + 7px;y:185px + 27px;width:parent.width / 2 - 29px;height:39px;value<=>root.highlight-input;hint:"#183A27";accepted=>{root.configure("save","");}}
+Paragraph{x:24px;y:259px;width:parent.width - 48px;height:27px;text:"Use #RRGGBB or #AARRGGBB. Save the colours to apply both.";font-size:13px;}
+Btn{x:22px;y:294px;width:186px;height:37px;label:"Reset completion colours";strong:false;selected:false;hit=>{root.configure("reset-colours","");}}
+Btn{x:217px;y:294px;width:154px;height:37px;label:"Save appearance";strong:true;selected:false;hit=>{root.configure("save","");}}
+Btn{x:22px;y:342px;width:167px;height:37px;label:"Restore progress";strong:false;selected:false;hit=>{root.desk("restore-progress","");}}
+Btn{x:198px;y:342px;width:205px;height:37px;label:root.job-busy?"Cancel request":"Scan missing progress";strong:false;selected:false;hit=>{root.tool(root.job-busy?"cancel":"scan-progress");}}
+Btn{x:412px;y:342px;width:166px;height:37px;label:"Export verified totals";strong:false;selected:false;hit=>{root.desk("verified-totals","");}}
+}
+Rectangle{x:0;y:423px;width:parent.width;height:200px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Artwork and exports";}
+Btn{x:22px;y:59px;width:167px;height:37px;label:root.compact?"Show banner":"Compact view";strong:false;selected:false;hit=>{root.action("compact");}}
+Btn{x:198px;y:59px;width:169px;height:37px;label:root.remote?"Artwork sync · On":"Artwork sync · Off";strong:false;selected:root.remote;hit=>{root.action("covers");}}
+Btn{x:376px;y:59px;width:169px;height:37px;label:"Open snapshot…";strong:false;selected:false;hit=>{root.action("snapshot");}}
+Btn{x:554px;y:59px;width:149px;height:37px;label:"Export folder…";hit=>{root.configure("report-folder","");}}
+Paragraph{x:24px;y:104px;width:parent.width - 48px;height:27px;text:"Import single-game, C# or grouped reports. Export can resume after closing.";font-size:13px;}
+Btn{x:22px;y:139px;width:145px;height:37px;label:"Export loaded…";strong:false;selected:false;hit=>{root.configure("all-reports","");}}
+Btn{x:322px;y:139px;width:160px;height:37px;label:root.job-busy?"Cancel request":"Export / resume";hit=>{root.tool(root.job-busy?"cancel":"scan-export");}}
+if !root.job-busy:Btn{x:490px;y:139px;width:122px;height:37px;label:"Start fresh";hit=>{root.tool("scan-export-fresh");}}
+Btn{x:175px;y:139px;width:139px;height:37px;label:"Import reports…";strong:false;selected:false;hit=>{root.tool("many");}}
+}
+}}
+
+if root.settings-tab==3:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:1445px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:1440px;
+Rectangle{x:0;y:4px;width:parent.width;height:273px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Window and appearance";}
+Toggle{x:22px;y:56px;width:parent.width - 44px;label:root.switches[9].label;checked:root.switches[9].checked;change=>{root.configure("toggle",root.switches[9].key);}}
+Toggle{x:22px;y:94px;width:parent.width - 44px;label:root.switches[10].label;checked:root.switches[10].checked;change=>{root.configure("toggle",root.switches[10].key);}}
+Toggle{x:22px;y:132px;width:parent.width - 44px;label:root.switches[11].label;checked:root.switches[11].checked;change=>{root.configure("toggle",root.switches[11].key);}}
+Toggle{x:22px;y:170px;width:parent.width - 44px;label:root.switches[12].label;checked:root.switches[12].checked;change=>{root.configure("toggle",root.switches[12].key);}}
+Paragraph{x:24px;y:208px;width:parent.width - 48px;height:44px;text:"Privacy hides the Xbox name, local folder and reminder details. It also clears the in-app notice list.";font-size:13px;}
+}
+Rectangle{x:0;y:293px;width:parent.width;height:169px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 285px;font-size:20px;font-weight:600;text:"Rust updates   ·   0.9.7";}
+Btn{x:parent.width - 182px;y:12px;width:158px;height:33px;label:"Build information";hit=>{root.navigate(9);}}
+Paragraph{x:24px;y:52px;width:parent.width - 48px;height:44px;text:root.release-status;font-size:13px;}
+Btn{x:22px;y:110px;width:168px;height:37px;label:"Release folder…";hit=>{root.release-command("choose");}}
+Btn{x:200px;y:110px;width:119px;height:37px;label:root.release-busy?"Checking…":"Check now";hit=>{root.release-command(root.release-chosen?"check":"choose");}}
+Btn{x:329px;y:110px;width:240px;height:37px;label:root.release-auto?"✓ Auto-install on startup":"Auto-install on startup";selected:root.release-auto;hit=>{root.release-command("auto");}}
+if root.release-installed||root.release-ready:Btn{x:579px;y:110px;width:parent.width - 602px;height:37px;strong:true;label:root.release-installed?"Open installed copy":"Install copy";hit=>{root.release-command(root.release-installed?"open":"install");}}
+}
+Rectangle{x:0;y:478px;width:parent.width;height:273px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Queue and startup behaviour";}
+Toggle{x:22px;y:56px;width:parent.width - 44px;label:root.switches[17].label;checked:root.switches[17].checked;change=>{root.configure("toggle",root.switches[17].key);}}
+Toggle{x:22px;y:94px;width:parent.width - 44px;label:root.switches[18].label;checked:root.switches[18].checked;change=>{root.configure("toggle",root.switches[18].key);}}
+Toggle{x:22px;y:132px;width:parent.width - 44px;label:root.switches[13].label;checked:root.switches[13].checked;change=>{root.configure("toggle",root.switches[13].key);}}
+Toggle{x:22px;y:170px;width:parent.width - 44px;label:root.switches[20].label;checked:root.switches[20].checked;change=>{root.configure("toggle",root.switches[20].key);}}
+Paragraph{x:24px;y:208px;width:parent.width - 48px;height:44px;text:"The optional session timer runs locally. Windows decides whether the Xbox app honours a minimised launch.";font-size:13px;}
+}
+Rectangle{x:0;y:767px;width:parent.width;height:511px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Notifications and error handling";}
+Toggle{x:22px;y:56px;width:parent.width - 44px;label:root.switches[4].label;checked:root.switches[4].checked;change=>{root.configure("toggle",root.switches[4].key);}}
+Toggle{x:22px;y:94px;width:parent.width - 44px;label:root.switches[5].label;checked:root.switches[5].checked;change=>{root.configure("toggle",root.switches[5].key);}}
+Toggle{x:22px;y:132px;width:parent.width - 44px;label:root.switches[6].label;checked:root.switches[6].checked;change=>{root.configure("toggle",root.switches[6].key);}}
+Toggle{x:22px;y:170px;width:parent.width - 44px;label:root.switches[7].label;checked:root.switches[7].checked;change=>{root.configure("toggle",root.switches[7].key);}}
+Toggle{x:22px;y:208px;width:parent.width - 44px;label:root.switches[0].label;checked:root.switches[0].checked;change=>{root.configure("toggle",root.switches[0].key);}}
+Toggle{x:22px;y:246px;width:parent.width - 44px;label:root.switches[1].label;checked:root.switches[1].checked;change=>{root.configure("toggle",root.switches[1].key);}}
+Toggle{x:22px;y:284px;width:parent.width - 44px;label:root.switches[2].label;checked:root.switches[2].checked;change=>{root.configure("toggle",root.switches[2].key);}}
+Toggle{x:22px;y:322px;width:parent.width - 44px;label:root.switches[3].label;checked:root.switches[3].checked;change=>{root.configure("toggle",root.switches[3].key);}}
+Toggle{x:22px;y:360px;width:parent.width - 44px;label:root.switches[8].label;checked:root.switches[8].checked;change=>{root.configure("toggle",root.switches[8].key);}}
+Paragraph{x:24px;y:398px;width:parent.width - 48px;height:44px;text:"Only temporary read errors retry, after 20 and 60 seconds. Sign-in, access and rate-limit failures need attention.";font-size:13px;}
+Btn{x:22px;y:450px;width:212px;height:37px;label:"Test Windows notification";strong:false;selected:false;hit=>{root.configure("test","");}}
+Btn{x:243px;y:450px;width:146px;height:37px;label:"Save settings";strong:true;selected:false;hit=>{root.configure("save","");}}
+}
+Rectangle{x:0;y:1294px;width:parent.width;height:120px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Floating tracker";}
+Btn{x:22px;y:59px;width:156px;height:37px;label:"Toggle tracker";strong:false;selected:false;hit=>{root.desk("overlay","");}}
+Btn{x:187px;y:59px;width:187px;height:37px;label:root.key-on?"✓   Ctrl + Alt + L":"Enable Ctrl + Alt + L";strong:false;selected:false;hit=>{root.desk("key","");}}
+Btn{x:383px;y:59px;width:158px;height:37px;label:"Play session";strong:false;selected:false;hit=>{root.desk("page","0");}}
+}
+}}
+
+if root.settings-tab==4:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:653px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:648px;
+Rectangle{x:0;y:4px;width:parent.width;height:280px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Diagnostic reports and catalogue checks";}
+Btn{x:22px;y:59px;width:208px;height:37px;label:"Open data and reports";strong:false;selected:false;hit=>{root.action("folder");}}
+Btn{x:239px;y:59px;width:190px;height:37px;label:"Export verified totals";strong:false;selected:false;hit=>{root.desk("verified-totals","");}}
+Btn{x:22px;y:107px;width:208px;height:37px;label:"Initial DLC review";strong:false;selected:false;hit=>{root.configure("dlc-audit","");}}
+Btn{x:239px;y:107px;width:190px;height:37px;label:"DLC corrections review";strong:false;selected:false;hit=>{root.configure("review-dlc","");}}
+Paragraph{x:24px;y:152px;width:parent.width - 48px;height:27px;text:"Reviews compare loaded achievement lists with bundled sections or the active local groups.";font-size:13px;}
+Btn{x:22px;y:187px;width:208px;height:37px;label:"Inspect Events folder";strong:false;selected:false;hit=>{root.configure("inspect-folder","");}}
+Btn{x:239px;y:187px;width:190px;height:37px;label:"Preview event pack…";strong:false;selected:false;hit=>{root.configure("inspect-json","");}}
+Paragraph{x:24px;y:232px;width:parent.width - 48px;height:34px;text:"Preview checks IDs and sample replacements locally. It never imports, sends or runs events.";font-size:13px;}
+}
+Rectangle{x:0;y:300px;width:parent.width;height:322px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Notification history";}
+Btn{x:22px;y:59px;width:181px;height:37px;label:"Export notice log…";strong:false;selected:false;hit=>{root.configure("log-export","");}}
+Btn{x:212px;y:59px;width:166px;height:37px;label:"Clear notices";strong:false;selected:false;hit=>{root.configure("log-clear","");}}
+if root.notices.length==0:Muted{x:23px;y:104px;width:parent.width - 47px;height:53px;text:"No notices in this session.";}
+ListView{x:20px;y:104px + 3px;width:parent.width - 40px;height:196px;
+for row in root.notices:Rectangle{height:55px;Txt{x:5px;y:3px;height:23px;text:row.title;font-weight:600;color:root.accent;} Muted{x:parent.width - 142px;y:3px;height:23px;width:136px;horizontal-alignment:right;text:row.value;}
+Muted{x:5px;y:25px;height:22px;width:parent.width - 12px;text:row.subtitle;}}}
+}
+}}
+
+if root.settings-tab==5:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:625px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:620px;
+Rectangle{x:0;y:4px;width:parent.width;height:219px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Build a queue";}
+Paragraph{x:24px;y:56px;width:parent.width - 48px;height:44px;text:"Select + Queue on an achievement or go to Game session → Build queue. Search by name or DLC, then add targets. Each profile and game has its own queue.";font-size:13px;}
+Paragraph{x:24px;y:105px;width:parent.width - 48px;height:44px;text:"Import a same-game achievement JSON or previously exported session. Matching locked targets are appended. Earned targets are skipped.";font-size:13px;}
+Paragraph{x:24px;y:154px;width:parent.width - 48px;height:44px;text:"Click a delay to type minutes or HH:MM:SS. Enter saves, Esc cancels and All sets the whole queue. Scroll over a number to adjust it by 30 seconds. Zero groups targets together.";font-size:13px;}
+}
+Rectangle{x:0;y:239px;width:parent.width;height:219px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Track a session";}
+Paragraph{x:24px;y:56px;width:parent.width - 48px;height:44px;text:"Start Auto Unlock to unlock queued achievements on your schedule from any page. Keep the app open. Closing it saves the queue and stops the run.";font-size:13px;}
+Paragraph{x:24px;y:105px;width:parent.width - 48px;height:44px;text:"Start tracking to compare verified progress during play. Retry sync refreshes the current game. Use Options to change alerts or pause auto unlock on failure.";font-size:13px;}
+Paragraph{x:24px;y:154px;width:parent.width - 48px;height:44px;text:"Connected Xbox controls unlock achievements on your account at the scheduled times. Saved queues and goals stay local. Check the current library before starting.";font-size:13px;}
+}
+Rectangle{x:0;y:474px;width:parent.width;height:120px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"More tools";}
+Btn{x:22px;y:59px;width:143px;height:37px;label:"About Classic";strong:false;selected:false;hit=>{root.navigate(9);}}
+Btn{x:174px;y:59px;width:141px;height:37px;label:"Title search";strong:false;selected:false;hit=>{root.navigate(3);}}
+Btn{x:324px;y:59px;width:170px;height:37px;label:"Mirror platforms";strong:false;selected:false;hit=>{root.desk("page","2");}}
+Btn{x:503px;y:59px;width:145px;height:37px;label:"Personal goals";strong:false;selected:false;hit=>{root.desk("page","1");}}
+}
+}}
+
+if root.settings-tab==6:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:638px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:633px;
+Rectangle{x:0;y:4px;width:parent.width;height:603px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Background & glass";}
+Paragraph{x:24px;y:56px;width:parent.width - 48px;height:27px;text:"Preview your changes here. Save appearance to remember the background, colour and sliders.";font-size:13px;}
+ComboBox{x:22px;y:88px + 4px;width:212px;height:36px;model:["Game artwork","Custom image","No artwork"];current-index<=>root.wall-mode;selected(v)=>{root.configure("preview","");}}
+Btn{x:245px;y:88px + 4px;width:165px;height:36px;label:"Choose image…";hit=>{root.configure("choose-wall","");}}
+Btn{x:420px;y:88px + 4px;width:197px;height:36px;label:"Use remembered art";hit=>{root.action("remembered");root.wall-mode=1;root.configure("preview","");}}
+Toggle{x:22px;y:139px;width:parent.width - 44px;label:root.switches[15].label;checked:root.switches[15].checked;change=>{root.configure("toggle",root.switches[15].key);}}
+Txt{x:23px;y:177px + 6px;width:parent.width - 46px;height:23px;text:"Glass transparency   "+round(root.glass-amount)+"%";}
+Slider{x:23px;y:177px + 33px;width:parent.width - 46px;height:35px;minimum:0;maximum:85;value<=>root.glass-amount;}
+Txt{x:23px;y:258px + 6px;width:parent.width - 46px;height:23px;text:"Glass blur   "+round(root.blur-amount);}
+Slider{x:23px;y:258px + 33px;width:parent.width - 46px;height:35px;minimum:0;maximum:80;value<=>root.blur-amount;changed(v)=>{root.configure("preview","");}}
+Paragraph{x:24px;y:339px;width:parent.width - 48px;height:27px;text:"Glass colour";font-size:13px;}
+Field{x:22px;y:371px;width:143px;height:36px;hint:"#111E27";value<=>root.glass-input;accepted=>{root.configure("preview","");}edited=>{if root.glass-input.character-count==7{root.configure("preview","");}}}
+for sw[k] in [{hex:"#111E27",col:#111E27},{hex:"#182A24",col:#182A24},{hex:"#172843",col:#172843},{hex:"#30223F",col:#30223F},{hex:"#3B242C",col:#3B242C},{hex:"#242424",col:#242424}]:Rectangle{
+x:181px + k*43px;y:371px;width:35px;height:35px;background:sw.col;border-width:2px;border-radius:10px;border-color:root.glass-input==sw.hex?root.accent:#677482;accessible-role:button;accessible-label:sw.hex;TouchArea{mouse-cursor:pointer;clicked=>{root.glass-input=sw.hex;root.configure("preview","");}}}
+Paragraph{x:24px;y:420px;width:parent.width - 48px;height:27px;text:"Choose a swatch or type #RRGGBB.";font-size:13px;}
+Toggle{x:22px;y:452px;width:parent.width - 44px;label:root.switches[16].label;checked:root.switches[16].checked;change=>{root.configure("toggle",root.switches[16].key);}}
+Paragraph{x:24px;y:490px;width:parent.width - 48px;height:44px;text:"OLED mode hides background artwork and turns the main surfaces black. Your glass settings are retained.";font-size:13px;}
+Btn{x:22px;y:542px;width:166px;height:37px;label:"Save appearance";strong:true;selected:false;hit=>{root.configure("save","");}}
+Btn{x:197px;y:542px;width:170px;height:37px;label:"Reset appearance";strong:false;selected:false;hit=>{root.configure("reset-look","");}}
+}
+}}
+
+if root.settings-tab==7:ScrollView{x:0;y:55px;width:settings.width;height:settings.height - 55px;content-height:235px;
+Rectangle{width:min(900px,settings.width - 32px);x:(settings.width - self.width - 12px)/2;height:230px;
+Rectangle{x:0;y:4px;width:parent.width;height:200px;border-radius:15px;background:root.pane;border-color:root.oled?#353535:#31444a;border-width:1px;
+Txt{x:23px;y:14px;height:34px;width:parent.width - 46px;font-size:20px;font-weight:600;text:"Saved data";}
+Btn{x:22px;y:59px;width:193px;height:37px;label:root.pinned?"Follow snapshot":"Save local copy";strong:false;selected:false;hit=>{root.action("pin");}}
+Btn{x:224px;y:59px;width:170px;height:37px;label:"Import reports…";strong:false;selected:false;hit=>{root.tool("many");}}
+Btn{x:403px;y:59px;width:157px;height:37px;label:"Open folder";strong:false;selected:false;hit=>{root.action("folder");}}
+Paragraph{x:24px;y:104px;width:parent.width - 48px;height:27px;text:"Your local copy, progress reports, notes and favourites can be backed up separately.";font-size:13px;}
+Btn{x:22px;y:139px;width:181px;height:37px;label:"Compare libraries";strong:false;selected:false;hit=>{root.tool("tools");}}
+Btn{x:212px;y:139px;width:169px;height:37px;label:"Combine lists";strong:false;selected:false;hit=>{root.desk("page","3");}}
+Btn{x:390px;y:139px;width:182px;height:37px;label:"Backup and restore";strong:false;selected:false;hit=>{root.desk("page","4");}}
+}
+}}
+
+}
+}
+if root.detail && root.tab==6: Rectangle{
+  x:root.rail + root.pad;y:0px;width:root.width - self.x - root.pad;height:root.height;clip:true;
+  private property<length> card-h: min(247px,max(205px,root.height * 0.254));
+  private property<length> left-w: (self.width - 14px) * 0.51;
+  if !root.session-wide && root.game.has-art && !root.oled && !root.has-frost && root.wall-mode==0:Image{x:0;y:106px;width:parent.width;height:parent.height - 122px;opacity:0.11;source:root.game.art;image-fit:cover;}
+  Btn{x:0;y:15px;width:102px;height:36px;label:root.return-home?"← Home":"← Library";hit=>{
+    root.detail=false;
+    if root.return-home {root.navigate(7);}else if root.page==6 && !root.history-ready {root.navigate(0);}
+  }}
+  Txt{x:119px;y:12px;width:parent.width - 664px;height:41px;font-size:23px;font-weight:700;text:"Game session";}
+  if root.signed:Btn{x:parent.width - 526px;y:15px;width:144px;height:36px;strong:!root.spoofing;selected:root.spoofing && root.spoof-title-id==root.game.id;label:root.spoofing && root.spoof-title-id==root.game.id?"Stop spoofing":"Spoof presence";hit=>{root.session-cmd(root.spoofing && root.spoof-title-id==root.game.id?"spoof-stop":"spoof","");}}
+  Btn{x:parent.width - 372px;y:15px;width:121px;height:36px;label:"Save report";hit=>{root.session-cmd("report","");}}
+  Btn{x:parent.width - 241px;y:15px;width:241px;height:36px;selected:root.signed;label:root.signed?(root.private-mode?"Xbox connected":root.xbox-label):"Connect Xbox";hit=>{root.tool("account");}}
+  Field{x:0;y:61px;width:parent.width - 143px;height:37px;value<=>root.lookup-id;hint:"Xbox title ID";accepted=>{root.session-cmd("lookup",root.lookup-id);}}
+  Btn{x:parent.width - 133px;y:61px;width:133px;height:37px;label:"Look up title";hit=>{root.session-cmd("lookup",root.lookup-id);}}
+  Rectangle{x:0;y:111px;width:parent.left-w;height:parent.card-h;border-color:#33484b;border-width:1px;border-radius:14px;background:@linear-gradient(112deg,#112329f6,#101c27f5);
+   private property<length> split:parent.left-w * 0.5;
+   Label{x:17px;y:11px;width:parent.split - 20px;height:19px;text:"GAME TIMER";color:#78ebbf;}
+   Label{x:parent.split + 8px;y:11px;width:parent.width - self.x - 10px;height:19px;text:"XBOX PLAYTIME";color:#78ebbf;}
+   Rectangle{x:parent.split - 4px;y:18px;width:1px;height:parent.height - 36px;background:#2c4144;}
+   Txt{x:17px;y:32px;width:parent.split - 24px;height:34px;font-weight:700;font-size:25px;text:root.elapsed;}
+   Txt{x:parent.split + 8px;y:32px;width:parent.width - self.x - 9px;height:34px;font-size:21px;font-weight:600;color:#80ebbe;text:root.recorded;}
+   Muted{x:17px;y:69px;width:parent.split - 23px;height:21px;text:root.timer-state;color:root.game-running?#77ebbf:#c8d6de;}
+   Muted{x:17px;y:91px;width:parent.split - 22px;height:20px;text:root.gained;font-size:12px;}
+   Muted{x:parent.split + 8px;y:69px;width:parent.width - self.x - 6px;height:21px;text:root.sync-note;font-size:12px;color:root.read-failed?#f7b981:#bdcad6;}
+   Muted{x:parent.split + 8px;y:91px;width:parent.width - self.x - 8px;height:20px;font-size:12px;text:root.page==6?"5 min sync while tracking":"Choose Xbox for live sync";}
+   Btn{x:17px;y:parent.height - 83px;width:parent.split - (root.game-active?103px:34px);height:34px;label:root.other-active?"Return to session":root.game-running?"Pause":root.game-active?"Resume":"Start session";strong:true;hit=>{root.session-cmd(root.other-active?"open":"timer","");}}
+   if root.game-active:Btn{x:parent.split - 80px;y:parent.height - 83px;width:63px;height:34px;label:"Stop";hit=>{root.session-cmd("end","");}}
+   if root.page==6:Btn{x:parent.split + 8px;y:parent.height - 83px;width:parent.width - self.x - 16px;height:34px;label:root.job-busy?"Cancel request":root.read-failed?"Retry sync":"Refresh Xbox";selected:root.read-failed;hit=>{if root.job-busy{root.tool("cancel");}else{root.session-cmd("sync","");}}}
+   if root.page!=6:Btn{x:parent.split + 8px;y:parent.height - 83px;width:parent.width - self.x - 16px;height:34px;label:"Xbox account";hit=>{root.tool("account");}}
+   Btn{x:17px;y:parent.height - 43px;width:parent.split - 34px;height:30px;label:root.signed?"Check Xbox login (read-only)":"Connect Xbox";hit=>{root.tool(root.signed?"profile":"account");}}
+   if root.page==6:Btn{x:parent.split + 8px;y:parent.height - 43px;width:parent.width - self.x - 16px;height:30px;label:"Refresh playtime";hit=>{root.session-cmd("minutes","");}}
+  }
+  Rectangle{x:parent.left-w + 14px;y:111px;width:parent.width - self.x;height:parent.card-h;border-color:#33484b;border-width:1px;border-radius:14px;background:@linear-gradient(116deg,#102028f9,#142729e8);
+   if root.session-wide:Rectangle{x:1px;y:1px;width:parent.width - 2px;height:parent.height - 2px;clip:true;border-radius:13px;
+    Image{width:100%;height:100%;source:root.session-art;image-fit:cover;}
+    Rectangle{width:100%;height:100%;background:@linear-gradient(110deg,#0b161b82,#0c1921de,#0c1921be);}
+   }
+   private property<length> size:min(124px,self.width * 0.214);
+   private property<length> inset:size + 32px;
+   art:=Rectangle{x:16px;y:(parent.height - parent.size)/2;width:parent.size;height:parent.size;clip:true;border-radius:10px;background:root.game.shade;
+    if root.game.has-art:Image{width:100%;height:100%;source:root.game.art;image-fit:cover;}
+    if !root.game.has-art:Txt{width:100%;height:100%;horizontal-alignment:center;text:root.game.initials;font-size:26px;font-weight:700;}
+   }
+   Label{x:parent.inset;y:11px;height:19px;text:"GAME DETAILS";color:#78ebbf;}
+   SupportMark{x:parent.width - 165px;y:11px;height:19px;width:148px;horizontal-alignment:right;code:root.game.support;}
+   Txt{x:parent.inset;y:32px;width:parent.width - self.x - 13px;height:30px;font-size:20px;font-weight:700;text:root.game.title;}
+   Muted{x:parent.inset;y:64px;width:parent.width - self.x - 11px;height:18px;font-size:12px;text:"Title ID  " + root.game.id + "    ·    " + root.kind;}
+   if self.height>=220px:Muted{x:parent.inset;y:84px;width:parent.width - self.x - 11px;height:18px;font-size:12px;text:"PFN  " + root.package;}
+   Muted{x:parent.inset;y:parent.height>=220px?104px:84px;width:parent.width - self.x - 11px;height:18px;font-size:12px;text:"Devices  " + root.devices;}
+   Txt{x:parent.inset;y:parent.height>=220px?125px:104px;width:parent.width - self.x - 10px;height:22px;font-size:13px;font-weight:600;text:root.game.count+"   ·   "+root.score-text;color:#98e6cb;}
+   Muted{x:parent.inset;y:parent.height>=220px?148px:128px;width:parent.width - self.x - 10px;height:18px;font-size:12px;color:root.spoofing && root.spoof-title-id==root.game.id?#78ebbf:#96a3b4;text:root.spoofing && root.spoof-title-id==root.game.id?(root.spoof-status!=""?"● "+root.spoof-status:"● Spoofing active presence"):root.spoof-status!=""?root.spoof-status:"No heartbeat result yet.";}
+   Btn{x:parent.inset;y:parent.height - 46px;width:parent.width - self.x - 112px;height:33px;label:"Open achievements";hit=>{root.show-tab(0);}}
+   Btn{x:parent.width - 104px;y:parent.height - 46px;width:90px;height:33px;label:"Copy ID";hit=>{root.classic("copy",root.game.id);}}
+  }
+  Rectangle{x:0;y:parent.card-h + 124px;width:parent.width;height:parent.height - self.y - 14px;border-color:#30474a;border-width:1px;border-radius:14px;background:root.pane;
+    private property<bool> tall:self.height>=456px;
+    private property<length> row-top:self.tall ? 214px : 180px;
+    Label{x:17px;y:10px;width:187px;height:20px;text:"ACHIEVEMENT QUEUE";color:root.accent;}
+    Muted{x:194px;y:9px;width:parent.width - self.x - 267px;height:22px;text:root.retry-note!=""?root.retry-note:root.lineup-running?root.lineup-status:root.inline-delay-key!=""?"Enter saves  ·  Esc cancels  ·  All sets every delay":"Click to edit minutes  ·  Scroll for 30-second steps";font-size:12px;}
+    if root.saved-queues-open:Btn{x:parent.width - 194px;y:6px;width:178px;height:33px;label:"← Return to queue";selected:true;hit=>{root.saved-queues-open=false;}}
+    if !root.saved-queues-open && root.saved-queues.length>1:ComboBox{x:parent.width - 262px;y:5px;width:246px;height:29px;model:root.saved-queues;current-index:0;selected(v)=>{root.queue-options=false;root.session-cmd("saved",v);}}
+    if !root.saved-queues-open:Btn{x:16px;y:39px;width:82px;height:33px;selected:!root.building && !root.queue-options;label:"Queue";hit=>{root.queue-options=false;root.session-cmd("list","");}}
+    if !root.saved-queues-open:Btn{x:105px;y:39px;width:110px;height:33px;selected:root.building && !root.queue-options;label:"Build queue";hit=>{root.queue-options=false;root.session-cmd("build","");}}
+    if !root.saved-queues-open:Field{x:224px;y:39px;width:parent.width - self.x - 285px;height:33px;hint:root.building?"Search by name, description or DLC":"Search queued achievements";value<=>root.queue-search;edited=>{root.queue-options=false;root.session-cmd("filter","");}accepted=>{root.session-cmd("filter","");}}
+    if !root.saved-queues-open:Btn{x:parent.width - 277px;y:39px;height:33px;width:147px;label:root.building?"Add all remaining":"Load saved queue";strong:root.building;hit=>{root.queue-options=false;root.session-cmd(root.building?"all":"reload","");}}
+    if !root.saved-queues-open:Btn{x:parent.width - 122px;y:39px;height:33px;width:106px;label:root.queue-options?"Close options":"Options";selected:root.queue-options;hit=>{root.queue-options=!root.queue-options;}}
+    if !root.saved-queues-open:Rectangle{x:16px;y:80px;width:parent.width - 32px;height:54px;border-radius:8px;background:root.oled?#090909:#152b31;
+        Txt{x:14px;y:4px;width:parent.width * 0.235;height:22px;text:root.queue-count;color:root.accent;font-weight:600;}
+        Muted{x:14px;y:27px;width:parent.width * 0.235;height:19px;text:root.schedule-state;font-size:12px;}
+        Label{x:parent.width * 0.26;y:5px;height:19px;text:root.until==""?"NEXT TARGET":"NEXT IN   "+root.until;}
+        Txt{x:parent.width * 0.26;y:25px;height:24px;width:parent.width * 0.42;text:root.next-goal;font-weight:600;}
+        Muted{x:parent.width * 0.69;y:6px;height:19px;width:parent.width * 0.30;text:root.plan-time;font-size:12px;}
+        Muted{x:parent.width * 0.69;y:27px;height:20px;width:parent.width * 0.30;text:root.finish;font-size:12px;}
+    }
+    // Exophase Gamertag import row + Saved game queues toggle
+    if !root.saved-queues-open && !root.queue-options && !root.editing && !root.selecting:Rectangle{x:16px;y:140px;width:parent.width - 32px;height:34px;
+        Field{x:0;y:0;width:parent.width - 420px;height:34px;hint:"Xbox Gamertag (exophase.com order & timestamps)";value<=>root.reference-gamertag;accepted=>{root.session-cmd("build-from-gamertag","");}}
+        Field{x:parent.width - 412px;y:0;width:112px;height:34px;hint:"Title ID";value<=>root.reference-title-id;accepted=>{root.session-cmd("build-from-gamertag","");}}
+        Btn{x:parent.width - 292px;y:0;width:108px;height:34px;strong:true;label:"Build queue";hit=>{root.session-cmd("build-from-gamertag","");}}
+        Btn{x:parent.width - 176px;y:0;width:176px;height:34px;selected:root.lineup-running;label:"Saved & multi-game";hit=>{root.saved-queues-open=true;}}
+    }
+    // Collapsible Saved game queues drawer
+    if root.saved-queues-open:ScrollView{x:16px;y:46px;width:parent.width - 32px;height:parent.height - self.y - 12px;content-height:258px;
+        Rectangle{x:0;y:0;width:parent.width - 14px;height:252px;border-radius:10px;background:#0d1822ee;border-width:1px;border-color:#2d424b;
+        Label{x:14px;y:8px;height:16px;text:"SAVED GAME QUEUES";color:#78e6bc;}
+        ComboBox{x:14px;y:32px;width:parent.width - 350px;height:32px;model:root.saved-queues;current-index<=>root.saved-queue-index;}
+        Btn{x:parent.width - 329px;y:32px;width:87px;height:32px;label:"Load";hit=>{root.session-cmd("load-saved-queue","");}}
+        Btn{x:parent.width - 235px;y:32px;width:127px;height:32px;label:"+ Add to lineup";strong:true;hit=>{root.session-cmd("append-saved-queue","");}}
+        Btn{x:parent.width - 101px;y:32px;width:87px;height:32px;label:"Delete";hit=>{root.session-cmd("delete-saved-queue","");}}
+        Muted{x:181px;y:6px;width:parent.width - 195px;height:20px;font-size:12px;text:root.page==6?"Open game only. QR and C# files include your Xbox user ID.":"Open game only. Local QR images work in the saved library.";}
+        Btn{x:14px;y:71px;width:111px;height:30px;label:"Save current";hit=>{root.session-cmd("save-game-queue","");}}
+        Btn{x:132px;y:71px;width:110px;height:30px;label:"Export JSON";hit=>{root.session-cmd("export-queue-sync","");}}
+        Btn{x:249px;y:71px;width:110px;height:30px;label:"Import JSON";hit=>{root.session-cmd("import-queue-sync","");}}
+        Btn{x:366px;y:71px;width:104px;height:30px;label:"Export QR";hit=>{root.session-cmd("export-queue-qr","");}}
+        Btn{x:477px;y:71px;width:104px;height:30px;label:"Import QR";hit=>{root.session-cmd("import-queue-qr","");}}
+        if root.page==6:Btn{x:588px;y:71px;width:116px;height:30px;label:"Export C# file";hit=>{root.session-cmd("export-queue-original","");}}
+        Rectangle{x:14px;y:109px;width:parent.width - 28px;height:1px;background:#293b46;}
+        Label{x:14px;y:117px;height:19px;text:"MULTI-GAME LINEUP";color:#78e6bc;}
+        Muted{x:181px;y:115px;height:22px;width:parent.width - 195px;font-size:12px;text:root.lineup-running?root.lineup-status:root.page==6?"Auto-unlocks queued achievements across games in order.":"Local reminders only (sign in to Xbox to auto-unlock).";}
+        if root.lineup-titles.length>0:ComboBox{x:14px;y:142px;width:parent.width - 336px;height:32px;model:root.lineup-titles;current-index<=>root.lineup-index;}
+        if root.lineup-titles.length==0:Muted{x:14px;y:142px;width:parent.width - 336px;height:32px;text:"Add one or more saved queues above.";}
+        Btn{x:parent.width - 315px;y:142px;width:71px;height:32px;label:"Open";hit=>{root.session-cmd("lineup-open","");}}
+        Btn{x:parent.width - 237px;y:142px;width:54px;height:32px;label:"Up";hit=>{root.session-cmd("lineup-up","");}}
+        Btn{x:parent.width - 176px;y:142px;width:68px;height:32px;label:"Down";hit=>{root.session-cmd("lineup-down","");}}
+        Btn{x:parent.width - 101px;y:142px;width:87px;height:32px;label:"Remove";hit=>{root.session-cmd("lineup-remove","");}}
+        if !root.lineup-running:Rectangle{x:14px;y:181px;width:parent.width - 28px;height:32px;
+            Btn{x:0;width:94px;height:32px;strong:true;label:"Start all";hit=>{root.session-cmd("lineup-start","");}}
+            Btn{x:101px;width:100px;height:32px;label:"Start here";hit=>{root.session-cmd("lineup-here","");}}
+            if root.lineup-resume:Btn{x:208px;width:91px;height:32px;label:"Resume";selected:true;hit=>{root.session-cmd("lineup-resume","");}}
+            Muted{x:parent.width - 350px;width:183px;height:32px;font-size:12px;text:"Seconds between games";}
+            Field{x:parent.width - 166px;width:78px;height:32px;hint:"0";value<=>root.lineup-gap;accepted=>{root.session-cmd("lineup-gap","");}}
+            Btn{x:parent.width - 81px;width:81px;height:32px;label:"Set gap";hit=>{root.session-cmd("lineup-gap","");}}
+        }
+        if root.lineup-running:Btn{x:14px;y:181px;width:128px;height:32px;strong:true;label:root.lineup-paused?"Resume lineup":"Pause lineup";hit=>{root.session-cmd("lineup-pause","");}}
+        if root.lineup-running:Btn{x:149px;y:181px;width:119px;height:32px;label:"Stop & save";hit=>{root.session-cmd("lineup-stop","");}}
+        Muted{x:14px;y:219px;width:parent.width - 28px;height:24px;font-size:12px;text:root.lineup-running?"Keep the app open. Edits to saved games apply next run.":"Each game keeps its own targets and speed. Remove only changes the lineup.";}
+        }
+    }
+    if self.tall && !root.saved-queues-open && !root.queue-options && !root.editing && !root.selecting:Rectangle{x:16px;y:178px;width:parent.width - 32px;height:32px;
+        for title[k] in ["Alert on failure","Pause on failure","Stop with session","Alert on completion"]:Toggle{
+            x:parent.width * k / 4;width:parent.width / 4;label:title;checked:root.switches[k].checked;change=>{root.configure("toggle",root.switches[k].key);}
+        }
+    }
+    if !root.saved-queues-open && !root.queue-options && !root.selecting:Rectangle{x:16px;y:parent.row-top;width:parent.width - 32px;height:parent.height - self.y - 54px;
+        Btn{x:0px;y:0px;height:31px;width:156px;label:"Import reference…";hit=>{root.session-cmd("import-ref","");}}
+        Btn{x:163px;y:0px;height:31px;width:142px;label:"Save queue delays";hit=>{root.session-cmd("save-delays","");}}
+        Btn{x:312px;y:0px;height:31px;width:170px;label:"Remove achievements…";hit=>{root.session-cmd("select","");}}
+        Btn{x:489px;y:0px;height:31px;width:157px;label:"Remove completed";hit=>{root.session-cmd("completed","");}}
+        Btn{x:653px;y:0px;height:31px;width:min(156px,parent.width - self.x);label:root.clear-armed?"Confirm clear":"Clear queue";selected:root.clear-armed;hit=>{root.session-cmd("clear","");}}
+        if root.plan-rows.length==0:Paragraph{x:20px;y:39px;width:parent.width - 40px;height:parent.height - self.y;text:root.plan-empty;horizontal-alignment:center;}
+        ListView{x:0;y:39px;width:100%;height:parent.height - self.y;
+            // Delay commits replace the model. Repeating by count keeps focus in
+            // the field the user just clicked when the previous row saves.
+            for index in root.plan-rows.length:Rectangle{
+                private property<PlanRow> item: root.plan-rows[index];
+                private property<int> q-state:index<root.queue-unlock-rows.length?root.queue-unlock-rows[index].state:0;
+                private property<string> q-note:index<root.queue-unlock-rows.length?root.queue-unlock-rows[index].note:"";
+                height:60px;
+                Rectangle{height:56px;width:100%;border-radius:8px;background:item.done?#153831:q-state==3?#2b1d22:root.oled?#080808:#162630;}
+                Txt{x:14px;y:5px;height:22px;width:parent.width - (root.building?256px:534px);text:item.title;font-size:14px;font-weight:600;color:item.done?#88edc0:#e5f1fb;}
+                Muted{x:14px;y:28px;height:21px;width:parent.width - (root.building?254px:532px);text:q-note!=""?q-note:item.info;color:q-state==3?#ff9585:q-state==1?#78ebbf:#96a3b4;font-size:12px;}
+                Txt{x:parent.width - (root.building?235px:512px);width:104px;height:54px;text:q-state==1?"Unlocking…":q-state==3?"Failed":item.state;color:item.done?#78edad:q-state==3?#ff9585:q-state==1?#78ebbf:#bed3dd;font-size:12px;horizontal-alignment:right;}
+                if root.building:Btn{x:parent.width - 120px;y:11px;height:33px;width:106px;label:item.added?"Remove":"Add";selected:item.added;hit=>{root.session-cmd(item.added?"remove":"add",item.key);}}
+                if !root.building && root.page==6:Btn{x:parent.width - 399px;y:11px;width:100px;height:33px;strong:!item.done && q-state!=3 && q-state!=1;selected:q-state==3;label:q-state==1?"Unlocking…":q-state==3?"Retry":"Unlock/Retry";hit=>{if q-state!=1{root.session-cmd(q-state==3?"retry-unlock":"unlock",item.key);}}}
+                if !root.building:Rectangle{x:parent.width - 291px;width:288px;height:54px;
+                    DelayInput {
+                        x:0; y:11px; width:122px; height:33px;
+                        row-key:item.key; value:root.delay-number(item.delay); locked:root.planning;
+                        pending:root.inline-delay-key == item.key;
+                        stage(draft) => {
+                            root.inline-delay-key = draft == self.value ? "" : item.key;
+                            root.inline-delay-text = draft;
+                        }
+                        save(text,step,all) => { root.set-delay(item.key, text, step, all) }
+                    }
+                    Btn{x:131px;y:11px;width:32px;height:33px;label:"↑";hit=>{root.session-cmd("up",item.key);}}
+                    Btn{x:167px;y:11px;width:32px;height:33px;label:"↓";hit=>{root.session-cmd("down",item.key);}}
+                    Btn{x:207px;y:11px;width:74px;height:33px;label:"Remove";hit=>{root.session-cmd("remove",item.key);}}
+                }
+            }
+        }
+    }
+    if root.selecting && !root.queue-options:Rectangle{x:16px;y:145px;width:parent.width - 32px;height:parent.height - self.y - 56px;
+        Btn{x:0px;width:141px;height:32px;label:"Select all shown";hit=>{root.session-cmd("select-shown","");}}
+        Btn{x:148px;width:154px;height:32px;label:"Remove selected ("+root.remove-count+")";strong:true;hit=>{root.session-cmd("drop","");}}
+        Btn{x:309px;width:100px;height:32px;label:"Cancel";hit=>{root.session-cmd("cancel-edit","");}}
+        ListView{y:39px;width:100%;height:parent.height - self.y;
+            for row in root.plan-rows:Toggle{height:34px;label:row.title+"    ·    "+row.delay;checked:row.picked;change=>{root.session-cmd("pick",row.key);}}
+        }
+    }
+    if root.queue-options:ScrollView{x:16px;y:144px;width:parent.width - 32px;height:parent.height - self.y - 57px;content-height:206px;
+        for index[i] in [0,1,2,3,4,5,6,7,8]:Toggle{x:8px + mod(i,2) * (parent.width / 2);y:floor(i/2)*33px;width:parent.width / 2 - 12px;label:root.switches[index].label;checked:root.switches[index].checked;change=>{root.configure("toggle",root.switches[index].key);}}
+        Muted{x:10px;y:169px;height:25px;width:parent.width - 20px;text:"Keep the app open while Auto Unlock is running. Only confirmed Xbox progress counts as earned.";}
+    }
+    if !root.saved-queues-open:Rectangle{x:0;y:parent.height - 48px;width:parent.width;height:48px;
+    Btn{x:16px;y:parent.height - 46px;width:164px;height:34px;strong:true;label:root.lineup-running?"Manage lineup":root.plan-away?"Return to game":root.planning?(root.plan-paused?"Resume Auto Unlock":"Pause Auto Unlock"):"Start Auto Unlock";hit=>{root.queue-options=false;if root.lineup-running {root.session-cmd("list","");root.saved-queues-open=true;} else {root.session-cmd("run","");}}}
+    if root.planning:Btn{x:187px;y:parent.height - 46px;width:62px;height:34px;label:"Stop";hit=>{root.session-cmd("halt","");}}
+    Btn{x:257px;y:parent.height - 46px;width:34px;height:34px;label:"−";hit=>{root.session-cmd("slower","");}}
+    Txt{x:291px;y:parent.height - 46px;height:34px;width:78px;text:root.plan-speed;horizontal-alignment:center;}
+    Btn{x:369px;y:parent.height - 46px;width:34px;height:34px;label:"+";hit=>{root.session-cmd("faster","");}}
+    if root.page==6:Btn{x:411px;y:parent.height - 46px;width:108px;height:34px;strong:true;label:"Unlock next";hit=>{root.queue-options=false;root.session-cmd("unlock-next","");}}
+    if root.page==6 && root.failed-unlock-count>0:Btn{x:527px;y:parent.height - 46px;width:108px;height:34px;selected:true;label:"Retry failed";hit=>{root.queue-options=false;root.session-cmd("retry-failed","");}}
+    Muted{x:643px;y:parent.height - 46px;width:parent.width - 659px;height:34px;horizontal-alignment:right;font-size:12px;text:root.spoofing?"Spoofing active presence":root.planning&&root.page==6?"Auto unlock active":root.page==6?"Auto unlock ready":"Local session queue";}
+    }
+}
+}
+if root.detail && root.tab!=6:Rectangle{
+   x:root.rail + root.pad;y:0;width:root.width - self.x - root.pad;height:root.height;background:root.oled?#000:transparent;
+   Rectangle{width:100%;height:100%;
+   Btn{x:0;y:19px;width:132px;height:37px;label:root.return-home?"←   Home":"←   Library";hit=>{
+       root.detail=false;
+       if root.return-home {root.navigate(7);}
+       else if root.page==6 && !root.history-ready {root.navigate(0);}
+   }}
+   if root.page!=6:Btn{x:parent.width - 560px;y:21px;width:142px;height:36px;label:"Copy title ID";hit=>{root.classic("copy",root.game.id);}}
+    if root.page!=6:Btn{x:parent.width - 408px;y:21px;width:167px;height:36px;label:"Achievement Mirror";hit=>{root.classic("mirror","");}}
+    if root.page!=6:Btn{x:parent.width - 231px;y:21px;width:158px;height:36px;label:root.tracking?"Untrack game":"Track game";selected:root.tracking;hit=>{root.tool("track");}}
+    if root.page==6:Txt{x:149px;y:19px;height:37px;width:parent.width - 656px;text:"Xbox   /   Game details";color:#99acbd;}
+   if root.page==6:Btn{x:parent.width - 492px;y:19px;width:146px;height:37px;strong:!root.spoofing;selected:root.spoofing && root.spoof-title-id==root.game.id;label:root.spoofing && root.spoof-title-id==root.game.id?"Stop spoofing":"Spoof presence";hit=>{root.tool(root.spoofing && root.spoof-title-id==root.game.id?"spoof-stop":"spoof-start");}}
+   if root.page==6:Btn{x:parent.width - 336px;y:19px;width:130px;height:37px;label:"Copy title ID";hit=>{root.classic("copy",root.game.id);}}
+  if root.page==6:Btn{x:parent.width - 194px;y:19px;height:37px;width:194px;label:"Xbox account";hit=>{root.tool("account");}}
+   Rectangle{x:0;y:67px;width:parent.width;height:151px;background:@linear-gradient(112deg,#183239,#15222e 58%,#131e2a);border-radius:14px;}
+   Rectangle{x:28px;y:76px;width:82px;height:82px;border-radius:11px;clip:true;background:root.game.shade;
+     if root.game.has-art:Image{source:root.game.art;width:100%;height:100%;image-fit:cover;}
+     if !root.game.has-art:Txt{width:100%;height:100%;text:root.game.initials;font-size:25px;horizontal-alignment:center;}
+    }
+    Txt{x:129px;y:74px;width:parent.width - 155px;height:40px;text:root.game.title;font-size:24px;font-weight:700;}
+    Muted{x:129px;y:116px;height:21px;width:parent.width - 152px;text:root.game.platform + "     ·     Title ID " + root.game.id;}
+    Muted{x:129px;y:140px;height:20px;text:"Last played   " + root.game.played;}
+  SupportMark{x:129px;y:163px;height:20px;width:190px;code:root.game.support;}
+    if root.mythics && root.game.base-done:Icon{x:parent.width - 299px;y:187px;width:22px;height:22px;source:@image-url("../assets/mythic.svg");colorize:root.completion-colour;}
+    Meter{done:root.completion-colour;x:28px;y:195px;width:parent.width - 336px;percent:root.game.percent;}
+    Txt{x:parent.width - 272px;y:184px;height:26px;text:root.game.percent<0?root.game.count:root.game.count+"   ·   "+root.game.percent+"%   ·   "+root.game.score+" G";}
+    for label[i] in ["Achievements","Stats","Changes","Notes","DLC","Goals","Game session"]:Btn{x:i*(parent.width + 8px)/7;y:231px;width:(parent.width + 8px)/7 - 8px;label:label;selected:root.tab==i;hit=>{root.show-tab(i);}}
+    Text{x:1px;y:269px;height:38px;width:parent.width - 2px;wrap:word-wrap;vertical-alignment:center;font-size:13px;color:#a6b5c5;text:root.explanation;}
+    if root.tab==0:Rectangle{x:parent.width - 424px;y:309px;width:424px;height:37px;
+      for b[i] in ["All","Locked","Unlocked","Unverified"]:Btn{x:i*107px;width:101px;height:37px;label:b;selected:root.progress-filter==(i==1?2:i==2?1:i);hit=>{root.progress-filter=i==1?2:i==2?1:i;root.search-facts();root.session-cmd("sync-unlock-rows","");}}
+    }
+    if root.tab!=3 && root.tab!=5 && root.tab!=1:Rectangle{x:0;y:309px;width:parent.width - (root.tab==0?437px:0px);height:37px;background:#1a222f;border-radius:8px;
+      Icon{x:11px;y:9px;source:@image-url("../assets/search.svg");}
+      if root.fact-query=="":Muted{x:41px;height:100%;text:"Filter this list";}
+      TextInput{x:41px;width:parent.width - 128px;height:100%;text<=>root.fact-query;color:#edf1f6;single-line:true;vertical-alignment:center;edited=>{root.search-facts();root.session-cmd("sync-unlock-rows","");}}
+      Muted{x:parent.width - 72px;width:58px;height:100%;text:root.page==6 && root.tab==0 && root.facts.length==0 && root.fact-query=="" && root.progress-filter==0 ? (root.job-busy?"…":"—") : (root.tab==0?root.filtered-fact-count:root.facts.length)+"";horizontal-alignment:right;}
+    }
+    if root.page!=6 && root.tab==1:Rectangle{x:0;y:309px;width:parent.width;height:parent.height - 387px;
+      Rectangle{x:0;y:0;width:parent.width - 283px;height:36px;border-radius:8px;background:#161f2b;border-width:1px;border-color:local-filter.has-focus?#5ad4aa:#2b384a;
+        Icon{x:10px;y:9px;source:@image-url("../assets/search.svg");}
+        if root.fact-query=="":Muted{x:36px;height:100%;text:"Filter stats";}
+        local-filter:=TextInput{x:36px;width:parent.width - 98px;height:100%;text<=>root.fact-query;color:#edf1f6;single-line:true;vertical-alignment:center;edited=>{root.search-facts();}}
+        Muted{x:parent.width - 58px;width:46px;height:100%;text:root.stat-rows.length+"";horizontal-alignment:right;}
+      }
+      Btn{x:parent.width - 274px;y:0;width:116px;height:36px;selected:root.adding-local;label:root.adding-local?"Cancel":"+ Add stat";hit=>{root.adding-local=!root.adding-local;root.local-message="";}}
+      Btn{x:parent.width - 149px;y:0;width:149px;height:36px;strong:root.local-dirty>0;label:"Save changes" + (root.local-dirty>0?" ("+root.local-dirty+")":"");hit=>{root.local-stat("all",0,"");}}
+      if root.adding-local:Rectangle{y:44px;width:100%;height:34px;
+        Field{x:0;width:parent.width - 317px;height:34px;hint:"Local stat name";value<=>root.local-name;}
+        Field{x:parent.width - 309px;width:175px;height:34px;hint:"Starting value";value<=>root.local-value;accepted=>{root.local-stat("add",0,"");}}
+        Btn{x:parent.width - 126px;width:126px;height:34px;strong:true;label:"Save locally";hit=>{root.local-stat("add",0,"");}}
+      }
+      local-caption:=Txt{y:root.adding-local?83px:42px;width:100%;height:23px;font-size:12px;
+        color:root.local-error!=""?#ffae96:root.local-message!=""?#d6e5f7:#9eb0c8;
+        text:root.local-error!=""?root.local-error:root.local-message!=""?root.local-message:root.local-dirty>0?root.local-dirty+" unsaved  ·  Enter saves the current row":root.stat-rows.length==0 && root.fact-query!=""?"No matching stats. Try another filter.":root.local-stat-count==0?"Library totals only. Use Add stat to keep your own values.":"Local stats   ·   "+root.local-stat-count+" editable";}
+      ListView{y:local-caption.y + 28px;width:100%;height:max(0px,parent.height - self.y);
+        for row in root.stat-rows:Rectangle{height:row.index<0?36px:60px;
+          if row.index<0:Rectangle{width:100%;height:36px;
+            Muted{x:14px;height:36px;width:parent.width - 224px;text:row.name;}
+            Txt{x:parent.width - 200px;width:184px;height:36px;horizontal-alignment:right;text:row.current-value;}
+          }
+          if row.index>=0:Rectangle{width:100%;height:54px;border-radius:9px;background:root.oled?#080808:#16202c;border-width:1px;border-color:local-value-input.has-focus?#4a897b:#243142;
+            Txt{x:14px;y:5px;width:parent.width - 384px;height:22px;font-size:14px;font-weight:600;text:row.display-name==""?row.name:row.display-name;}
+            Muted{x:14px;y:26px;width:parent.width - 384px;height:20px;font-size:12px;color:#99b2ca;text:row.source+(row.display-name!=""?"   ·   "+row.name:"");}
+            Txt{x:parent.width - 361px;width:116px;height:100%;horizontal-alignment:right;color:#c1d0e7;text:row.current-value=="--"?"—":row.current-value;}
+            Rectangle{x:parent.width - 226px;y:10px;width:131px;height:34px;border-radius:7px;background:#0d151f;border-width:1px;border-color:local-value-input.has-focus?#62e0b0:#324459;
+              if local-value-input.text=="":Muted{x:10px;width:parent.width - 20px;height:100%;text:"New value";}
+              local-value-input:=TextInput{x:10px;width:parent.width - 20px;height:100%;vertical-alignment:center;single-line:true;color:#edf5ff;font-size:13px;
+                 accessible-label:row.name;read-only:!row.editable;text:row.new-value;
+                 edited=>{root.local-stat("edit",row.index,self.text);}accepted=>{root.local-stat("save",row.index,self.text);}}
+            }
+            Btn{x:parent.width - 85px;y:10px;width:74px;height:34px;label:"Save";selected:local-value-input.text!=row.current-value && local-value-input.text!="";hit=>{root.local-stat("save",row.index,local-value-input.text);}}
+          }
+        }
+      }
+    }
+    if root.page==6 && root.tab==1:Rectangle{x:0;y:309px;width:parent.width;height:parent.height - 309px - 78px;
+      // Automatic load on entry. Refresh retries a read or refreshes cached values.
+      Rectangle{x:0;y:0;width:220px;height:36px;background:#1a222f;border-radius:8px;border-width:1px;border-color:#2b384a;
+        Icon{x:10px;y:9px;source:@image-url("../assets/search.svg");}
+        if root.fact-query=="":Muted{x:36px;height:100%;text:"Filter stats";}
+        TextInput{x:36px;width:parent.width - 44px;height:100%;text<=>root.fact-query;color:#edf1f6;single-line:true;vertical-alignment:center;edited=>{root.search-facts();}}
+      }
+      Field{x:228px;y:0;width:parent.width - 556px;height:36px;hint:"Service Config ID (SCID)";value<=>root.stats-scid;accepted=>{root.stat-cmd("load",0,"");}}
+      Btn{x:parent.width - 320px;y:0;width:112px;height:36px;strong:!root.job-busy;label:root.stats-loading?"Loading…":"Refresh";hit=>{if !root.job-busy{root.stat-cmd("load",0,"");}}}
+      Btn{x:parent.width - 200px;y:0;width:200px;height:36px;label:"Update changed stats";hit=>{if !root.job-busy{root.stat-cmd("update-changed",0,"");}}}
+      // Row 2: Manual stat write bar
+      Field{x:0;y:43px;width:parent.width - 310px;height:36px;hint:"Stat name (manual write)";value<=>root.stats-manual-name;accepted=>{if !root.job-busy{root.stat-cmd("write-manual",0,"");}}}
+      Field{x:parent.width - 302px;y:43px;width:170px;height:36px;hint:"0";value<=>root.stats-manual-value;accepted=>{if !root.job-busy{root.stat-cmd("write-manual",0,"");}}}
+      Btn{x:parent.width - 124px;y:43px;width:124px;height:36px;label:"Write stat";hit=>{if !root.job-busy{root.stat-cmd("write-manual",0,"");}}}
+      // Mode & support status strip
+      Rectangle{x:0;y:86px;width:parent.width;height:48px;border-radius:9px;background:#131f2b;border-width:1px;border-color:#283a4a;
+        Txt{x:14px;y:5px;width:parent.width - 28px;height:20px;font-size:13px;font-weight:600;color:#78ebbf;text:root.stats-mode-label + (root.stats-support-label!=""?"   ·   "+root.stats-support-label:"");}
+        Muted{x:14px;y:25px;width:parent.width - 28px;height:18px;font-size:12px;color:#9eb2c4;text:root.stats-status!=""?root.stats-status:(root.job-busy?"Loading live Xbox statistics…":"");}
+      }
+      if root.stat-rows.length==0:Paragraph{x:20px;y:145px;width:parent.width - 40px;height:44px;horizontal-alignment:center;text:root.fact-query!=""?"No matching stats. Try another filter.":root.stats-loading?"Reading statistics for this game…":root.stats-live-loaded?"No statistics were returned for this game.":"No current values available. Check the status above.";}
+      ListView{x:0;y:141px;width:parent.width;height:parent.height - 141px;
+        for row in root.stat-rows:Rectangle{height:68px;
+          Rectangle{height:62px;width:100%;border-radius:9px;background:root.oled?#080808:#16202c;border-width:1px;border-color:row.editable?#26444b:#222c3a;
+            Rectangle{x:0;y:10px;width:3px;height:42px;border-radius:2px;background:row.editable?#57d6a8:#465568;}
+            Txt{x:15px;y:6px;width:parent.width - 375px;height:21px;font-size:14px;font-weight:600;color:#ecf3fa;text:row.display-name!=""?(row.display-name + "  (" + row.name + ")"):row.name;}
+            Muted{x:15px;y:27px;width:parent.width - 375px;height:16px;font-size:11.5px;color:#8ba0b5;text:row.source;}
+            Txt{x:15px;y:43px;width:parent.width - 375px;height:16px;font-size:11.5px;font-weight:500;color:row.edit-status=="Verified" || row.edit-status=="Submitted; refresh to verify" || row.edit-status=="Accepted; refresh to verify"?#78ebbf:row.editable?#99d8c4:#8a99ad;text:row.edit-status;}
+            Txt{x:parent.width - 352px;y:0;width:130px;height:62px;horizontal-alignment:right;font-size:13px;font-weight:600;color:row.current-value=="Not loaded" || row.current-value=="Not Set" || row.current-value=="--"?#8999ab:#d7e8f5;text:row.current-value;}
+            Rectangle{x:parent.width - 212px;y:14px;width:130px;height:34px;border-radius:7px;background:#0d151f;border-width:1px;border-color:stat-inp.has-focus?#5ad4aa:#314354;
+              stat-inp:=TextInput{x:10px;width:parent.width - 20px;height:100%;vertical-alignment:center;single-line:true;read-only:!row.editable;accessible-label:row.name;color:row.editable?#edf5ff:#8696aa;font-size:13px;text:row.new-value;edited=>{root.stat-cmd("edit",row.index,self.text);}accepted=>{if row.editable && !root.job-busy{root.stat-cmd("set",row.index,self.text);}}}
+            }
+            Rectangle{x:parent.width - 74px;y:14px;width:62px;height:34px;border-radius:7px;background:!row.editable?#151c27:set-ta.has-hover?#78f0c5:#55d6a6;border-width:row.editable?0px:1px;border-color:#2a3545;
+              Txt{width:100%;height:100%;horizontal-alignment:center;font-size:13px;font-weight:700;color:row.editable?#09231b:#637284;text:"Set";}
+              set-ta:=TouchArea{mouse-cursor:row.editable?pointer:default;clicked=>{if row.editable && !root.job-busy{root.stat-cmd("set",row.index,stat-inp.text);}}}
+            }
+          }
+        }
+      }
+    }
+    if root.tab!=3 && root.tab!=5 && root.tab!=1:ListView{x:0;y:352px;width:parent.width;height:parent.height - self.y - 78px;content-y<=>root.badge-scroll;
+     for fact[index] in root.facts:Rectangle{
+      private property<bool> starts:root.tab==0 && index<root.pack-lines.length && root.pack-lines[index].label!="";
+      private property<bool> header-only:starts && root.pack-lines[index].header-only;
+      height:(starts?34px:0px) + (header-only?0px:(root.tab==0 && root.page==6 && index<root.badges.length?88px:64px));
+      if starts:Rectangle{x:0;y:0;width:100%;height:34px;
+        private property<bool> folded:root.pack-lines[index].collapsed;
+        accessible-role:button;
+        accessible-label:(folded?"Expand ":"Collapse ") + root.pack-lines[index].label + ", " + root.pack-lines[index].summary;
+        accessible-action-default=>{root.classic("toggle-section",root.pack-lines[index].label);}
+        Rectangle{x:0;y:0;height:30px;width:100%;border-radius:7px;
+          background:sec-ta.has-hover?#314670:@linear-gradient(90deg,#25395d,#17243c);
+          border-width:1px;border-color:sec-ta.has-hover?#718fca:#3d5682;
+        }
+        Icon{x:10px;y:6px;width:18px;height:18px;colorize:#afcdff;source:parent.folded?@image-url("../assets/chev.svg"):@image-url("../assets/down.svg");}
+        Txt{x:36px;y:0;height:30px;width:parent.width - 300px;font-size:14px;font-weight:700;color:#e3edff;text:root.pack-lines[index].label;}
+        Muted{x:parent.width - 252px;y:0;height:30px;width:238px;horizontal-alignment:right;color:#b1c9ef;text:root.pack-lines[index].summary;}
+        sec-ta:=TouchArea{x:0;y:0;width:100%;height:100%;mouse-cursor:pointer;clicked=>{root.classic("toggle-section",root.pack-lines[index].label);}}
+      }
+      if !header-only:Rectangle{x:0;y:parent.starts?34px:0px;width:100%;
+       private property<bool> rich:root.tab==0 && root.page==6 && index<root.badges.length;
+       private property<bool> done:fact.value=="Earned" || fact.value=="Unlocked" || fact.value=="Achieved";
+       private property<bool> has-queue:rich && fact.value!="Earned" && root.badges[index].target-key!="";
+       private property<string> u-key:rich ? (root.badges[index].target-key!="" ? root.badges[index].target-key : root.badges[index].number) : "";
+       private property<int> u-state:rich && index<root.unlock-rows.length?root.unlock-rows[index].state:0;
+       private property<string> u-note:rich && index<root.unlock-rows.length?root.unlock-rows[index].note:"";
+       private property<length> left-pad:rich?93px:15px;
+       // One action column for all rows, including rows without the queue button.
+       private property<length> action-left:self.width - 399px;
+       private property<length> action-center:action-left + 60px;
+       private property<length> text-edge:rich && u-key!="" ? action-left - 14px : self.width - 192px;
+       height:rich?88px:64px;
+       Rectangle{height:parent.height - 6px;width:100%;background:parent.done?#122b29:parent.u-state==3?#261a20:root.oled?#000:#161f2b;border-radius:9px;
+          if parent.done:Rectangle{x:0px;width:3px;height:parent.height - 18px;y:9px;background:#60d7ac;border-radius:2px;}
+          if !parent.done && parent.u-state==3:Rectangle{x:0px;width:3px;height:parent.height - 18px;y:9px;background:#ff9585;border-radius:2px;}
+       }
+       if rich:Rectangle{x:14px;y:10px;width:62px;height:62px;clip:true;border-radius:8px;background:#253545;
+          if root.badges[index].has-icon:Image{width:100%;height:100%;source:root.badges[index].icon;image-fit:cover;}
+          if !root.badges[index].has-icon:Icon{x:18px;y:18px;width:26px;height:26px;source:@image-url("../assets/trophy.svg");colorize:fact.value=="Earned"?#75dfc2:#a9bcce;}
+       }
+       Txt{x:parent.left-pad;y:7px;height:22px;width:parent.text-edge - self.x;text:fact.title;font-size:15px;font-weight:600;}
+       Muted{x:parent.left-pad;y:30px;height:22px;width:parent.text-edge - self.x;text:fact.subtitle;font-size:13px;color:#c5d1db;}
+       if rich && u-key!="":Rectangle{
+          private property<int> u-state:parent.u-state;
+          private property<string> u-key:parent.u-key;
+          private property<bool> done:parent.done;
+          x:parent.action-center - self.width/2;
+          y:(parent.height - 6px - self.height)/2;
+          width:120px;
+          height:36px;
+          border-radius:10px;
+          background:parent.u-state==1 ? #1b3938
+            : parent.u-state==3 ? (ur-ta.has-hover ? #5c303c : #41232f)
+            : !parent.done ? (ur-ta.has-hover ? #84f3cd : @linear-gradient(180deg,#73eabe,#4bd7ac))
+            : (ur-ta.has-hover ? #294d62 : #1b3444);
+          border-width:1px;
+          border-color:parent.u-state==3 ? #ff9a8b : parent.u-state==1 ? #4d9e8d : parent.done ? #4a839c : #8befcf;
+          accessible-role:button;
+          accessible-label:parent.u-state==1?"Unlocking…":parent.u-state==3?"Retry":"Unlock/Retry";
+          Txt{x:0;y:0;width:100%;height:100%;horizontal-alignment:center;vertical-alignment:center;font-size:13px;font-weight:700;
+            color:parent.u-state==1 ? #78ebbf : parent.u-state==3 ? #ffd4cd : !parent.done ? #072219 : #e8f5ff;
+            text:parent.u-state==1?"Unlocking…":parent.u-state==3?"Retry":"Unlock/Retry";
+          }
+          ur-ta:=TouchArea{mouse-cursor:pointer;clicked=>{if parent.u-state!=1{root.session-cmd(parent.u-state==3?"retry-unlock":"unlock",parent.u-key);}}}
+       }
+       if rich && u-note!="":Txt{
+          x:parent.action-center - self.width/2;
+          y:62px;height:16px;width:136px;horizontal-alignment:center;font-size:11px;
+          color:parent.u-state==3?#ff9585:#78ebbf;text:parent.u-note;
+       }
+       if has-queue:Btn{x:parent.width - 270px;y:(parent.height - 6px - self.height)/2;height:36px;width:84px;label:"+ Queue";hit=>{root.session-cmd("from-list",root.badges[index].target-key);}}
+        if rich:MapMark{x:parent.left-pad;y:53px;height:20px;width:141px;code:root.badges[index].mapping;}
+      if rich:Muted{x:parent.left-pad + 141px;y:53px;height:20px;width:parent.text-edge - self.x;text:"ID " + root.badges[index].number + (root.badges[index].caption==""?"":"   ·   "+root.badges[index].caption);font-size:12px;}
+       if rich:Txt{x:parent.width - 180px;y:8px;height:21px;width:158px;text:root.badges[index].reward;horizontal-alignment:right;color:#f5d58b;font-weight:600;}
+       Txt{x:parent.width - 170px;y:parent.rich?32px:root.tab==0 && index<root.pack-lines.length && root.pack-lines[index].mapping>0?8px:14px;height:24px;width:root.tab==0&&root.page!=6?112px:148px;horizontal-alignment:right;color:parent.done?#75e3bf:parent.u-state==3?#ff9585:#c1cedc;text:parent.u-state==1?"Verifying…":fact.value;}
+       if rich && root.badges[index].percent>=0:Meter{x:parent.width - 143px;y:65px;width:121px;percent:root.badges[index].percent;done:#67d8b5;}
+       if root.tab==0 && root.page!=6 && index<root.pack-lines.length && root.pack-lines[index].mapping>0: MapMark{x:parent.width - 213px;y:36px;width:152px;height:20px;horizontal-alignment:right;code:root.pack-lines[index].mapping;}
+      if root.tab==0 && root.page!=6:Btn{x:parent.width - 45px;y:14px;width:32px;height:32px;label:"+";hit=>{root.desk("pin-goal",index+"");}}
+      }
+     }
+   }
+   if root.tab==5:Rectangle{x:28px;y:351px;width:parent.width - 56px;height:parent.height - 438px;
+     Field{x:0;y:0;width:parent.width - 122px;value<=>root.new-goal;hint:"Add a personal goal";accepted=>{root.desk("add","");}}
+     Btn{y:0;x:parent.width - 111px;width:111px;strong:true;label:"Add goal";hit=>{root.desk("add","");}}
+     ListView{y:56px;width:100%;height:parent.height - 57px;
+      for g in root.goal-items:Rectangle{height:59px;
+       Btn{x:0;y:9px;width:70px;selected:g.value=="Done";label:g.value;hit=>{root.desk("check-goal",g.key);}}
+       Txt{x:83px;y:5px;width:parent.width - 230px;height:25px;text:g.title;}
+       Muted{x:83px;y:30px;width:parent.width - 230px;height:20px;text:g.subtitle;}
+       Btn{x:parent.width - 140px;y:9px;width:45px;label:"↑";hit=>{root.desk("up-goal",g.key);}}
+       Btn{x:parent.width - 87px;y:9px;width:82px;label:"Remove";hit=>{root.desk("remove-goal",g.key);}}
+      }
+     }
+    }
+    if root.tab==3:TextEdit{x:28px;y:350px;width:parent.width - 56px;height:parent.height - 446px;text<=>root.notes;wrap:word-wrap;}
+    if root.tab==5:Btn{x:28px;y:parent.height - 69px;width:166px;label:"Toggle overlay";hit=>{root.desk("overlay","");}}
+    if root.tab!=5 && root.page!=6:Btn{x:28px;y:parent.height - 69px;width:166px;sym:true;glyph:@image-url("../assets/upload.svg");label:"Import report";hit=>{root.action("import");}}
+    if root.tab!=3 && root.tab!=5:Btn{x:root.page==6?195px:370px;y:parent.height - 69px;width:128px;label:"Export CSV";hit=>{root.classic("game-csv","");}}
+    if root.tab==0 && root.page==6 && root.switches[17].checked:Btn{x:333px;y:parent.height - 69px;width:165px;label:"Add all remaining";hit=>{root.session-cmd("from-list","*");}}
+    if root.tab!=3 && root.tab!=5 && root.page!=6:Btn{x:509px;y:parent.height - 69px;width:106px;label:"Refresh";hit=>{root.show-tab(root.tab);}}
+    Btn{x:root.page==6?28px:205px;y:parent.height - 69px;width:154px;label:"Export details";hit=>{root.action("details");}}
+    if root.page==6 && root.tab==1:Btn{x:333px;y:parent.height - 69px;width:154px;label:"Save definitions";hit=>{root.workspace("save-stats",0);}}
+    if root.page==6 && root.tab==1:Btn{x:497px;y:parent.height - 69px;width:136px;label:"View results";hit=>{root.workspace("stat-data",0);}}
+    if root.page!=6 || root.tab!=1 || root.job-busy:Btn {
+      x:parent.width - 194px;y:parent.height - 69px;width:166px;strong:true;
+      label:root.tab==3?"Save note":root.page==6 && root.tab==0
+        ? (root.job-busy?"Cancel request":root.read-failed?"Retry sync":"Refresh") :root.page==6 && root.tab==1 ? "Cancel request"
+        : (root.signed && root.tab==0?"View on Xbox":"Xbox & tools");
+      hit=>{
+        if root.tab==3 {root.action("save");}
+        else if root.page==6 && root.tab<=1 {root.tool(root.job-busy?"cancel":"live-game");}
+        else if root.signed && root.tab==0 {root.tool("history-game");}
+        else {root.tool("account");}
+      }
+    }
+   }
+ }
+ if root.legacy-open:Rectangle{
+   width:100%;height:100%;background:#03060acf;
+   TouchArea{clicked=>{root.legacy-cmd("close",0);}}
+   Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:min(parent.width - 80px,964px);height:min(778px,parent.height - 42px);background:#141e2b;border-color:#374659;border-width:1px;border-radius:16px;
+     TouchArea{}
+     Label{x:24px;y:16px;height:20px;text:root.legacy-mode==4?"XBOX 360    /    LOCAL PROFILE":root.legacy-mode==3?"GAMES FOR WINDOWS LIVE    /    LOCAL REPORTS":"WINDOWS 8    /    DATE REVIEW";color:#78ebbf;}
+     Txt{x:24px;y:39px;height:31px;width:parent.width - 163px;font-size:21px;font-weight:700;text:root.legacy-heading;}
+     Btn{x:parent.width - 125px;y:22px;width:101px;label:"Close";hit=>{root.legacy-cmd("close",0);}}
+     if root.legacy-detail:Btn{x:24px;y:85px;width:138px;label:"‹  All games";hit=>{root.legacy-cmd("back",0);}}
+     if !root.legacy-detail:Btn{x:24px;y:85px;width:160px;strong:true;label:root.legacy-mode==4?"Open profile…":root.legacy-mode==3?"Find running":"Load report…";hit=>{root.legacy-cmd(root.legacy-mode==4?"profile":root.legacy-mode==3?"scan":"report",0);}}
+     if root.legacy-mode==4 && !root.legacy-detail:Btn{x:195px;y:85px;width:145px;label:"Backup tools";hit=>{root.backup-open=true;}}
+     if root.legacy-mode==3 && !root.legacy-detail:Btn{x:195px;y:85px;width:145px;label:root.legacy-running?"All titles":"Running only";selected:root.legacy-running;hit=>{root.legacy-cmd("running",0);}}
+     if root.legacy-detail:Btn{x:172px;y:85px;width:160px;label:"Load report…";hit=>{root.legacy-cmd("report",0);}}
+     if root.legacy-detail:Btn{x:342px;y:85px;width:190px;label:"Compare dates…";hit=>{root.legacy-cmd("dates",0);}}
+     if !root.legacy-detail && root.legacy-mode==4:Btn{x:350px;y:85px;width:156px;label:"Load GPD…";hit=>{root.legacy-cmd("gpd",0);}}
+     if !root.legacy-detail && root.legacy-mode==3:Btn{x:350px;y:85px;width:156px;label:"Load report…";hit=>{root.legacy-cmd("report",0);}}
+     Btn{x:parent.width - 186px;y:85px;width:162px;label:"Export CSV";hit=>{root.legacy-cmd("csv",0);}}
+     Field{x:24px;y:137px;width:parent.width - 175px;value<=>root.legacy-query;hint:root.legacy-detail?"Search achievements or dates":"Search games or title IDs";edited=>{root.legacy-cmd("filter",0);}}
+     Muted{x:parent.width - 140px;y:140px;width:116px;height:30px;text:root.legacy-loading?"Reading…":root.legacy-rows.length+" results";horizontal-alignment:right;}
+     Paragraph{x:26px;y:184px;width:parent.width - 52px;height:45px;text:root.legacy-status;color:#acd8cc;font-size:13px;}
+     Rectangle{x:24px;y:239px;width:parent.width - 48px;height:parent.height - self.y - (root.legacy-detail?132px:59px);background:#0d1620;border-radius:11px;
+      if root.legacy-rows.length==0:Muted{x:8px;y:26px;height:37px;width:parent.width - 16px;text:root.legacy-loading?"Loading the report…":root.legacy-mode==4 && !root.legacy-detail?"Select a local Xbox 360 backup or a GPD file.":"No matching rows. Try a different search or load a report.";horizontal-alignment:center;}
+      ListView{x:7px;y:6px;width:parent.width - 14px;height:parent.height - 12px;
+        for item[i] in root.legacy-rows:Rectangle{height:59px;border-radius:7px;background:root.legacy-picked==item.key?#20453f:legacy-hover.has-hover?#1c3143:transparent;
+          Txt{x:11px;y:5px;height:24px;width:parent.width - 192px;text:item.title;font-weight:600;}
+          Muted{x:11px;y:31px;height:21px;width:parent.width - 24px;text:item.subtitle;font-size:12px;}
+          Txt{x:parent.width - 180px;y:6px;width:166px;height:23px;text:item.value;color:#88e7bd;horizontal-alignment:right;font-size:13px;}
+          legacy-hover:=TouchArea{mouse-cursor:pointer;clicked=>{root.legacy-cmd("pick",i);}}
+        }
+      }
+     }
+     if root.legacy-detail:Field{x:24px;y:parent.height - 116px;width:parent.width - 207px;hint:root.legacy-selected?"Add a note to this achievement":"Select an achievement to annotate";value<=>root.legacy-note;accepted=>{root.legacy-cmd("note",0);}}
+     if root.legacy-detail:Btn{x:parent.width - 171px;y:parent.height - 116px;width:147px;label:"Save note";strong:root.legacy-selected;hit=>{root.legacy-cmd("note",0);}}
+     Paragraph{x:25px;y:parent.height - 57px;width:parent.width - 50px;height:43px;font-size:13px;color:#95aabf;text:root.legacy-mode==3?"Running games are matched by visible window title. No process is attached. Import a local achievement report to review progress.":root.legacy-detail?"Notes stay in the local database. Reference dates appear alongside the original dates for review only.":"Only game and achievement data are read. Profiles, account progress and system files stay unchanged.";}
+   }
+ }
+ if root.backup-open:Rectangle{
+   width:100%;height:100%;background:#03060acf;
+   TouchArea{clicked=>{root.backup-open=false;}}
+   Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:min(parent.width - 64px,774px);height:345px;background:#141e2b;border-color:#374659;border-width:1px;border-radius:16px;
+     TouchArea{}
+     Txt{x:24px;y:18px;height:38px;text:"Xbox 360   /   Local profile backups";font-size:21px;font-weight:700;}
+     Btn{x:parent.width - 130px;y:20px;width:104px;label:"Close";hit=>{root.backup-open=false;}}
+     Paragraph{x:26px;y:73px;width:parent.width - 52px;height:54px;text:"Select an existing backup file to compare it or make a verified copy. The original stays untouched. This tool checks file contents without opening the profile in a game.";}
+     Rectangle{x:26px;y:136px;width:parent.width - 52px;height:120px;background:#0f1822;border-radius:10px;
+        Paragraph{x:15px;y:7px;height:parent.height - 14px;width:parent.width - 30px;font-size:13px;text:root.backup-label==""?"Choose a backup to see the file size and SHA-256 checksum.":root.backup-label;}}
+     Btn{x:26px;y:278px;width:170px;strong:true;label:root.backup-busy?"Checking…":"Select backup";hit=>{if !root.backup-busy{root.workspace("select",0);}}}
+     if root.backup-selected:Btn{x:206px;y:278px;width:162px;label:"Compare file";hit=>{root.workspace("verify",0);}}
+     if root.backup-selected:Btn{x:378px;y:278px;width:170px;label:"Copy to folder";hit=>{root.workspace("copy",0);}}
+   }
+ }
+ if root.choose-platforms:Rectangle{
+   width:100%;height:100%;background:#03060acf;
+   TouchArea{clicked=>{root.choose-platforms=false;}}
+   Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:634px;height:422px;background:#141e2b;border-color:#374659;border-width:1px;border-radius:16px;
+     TouchArea{}
+     Txt{x:24px;y:20px;height:32px;text:"Title platforms";font-size:21px;font-weight:700;}
+     Muted{x:24px;y:56px;height:22px;text:"Match any selected platform · "+root.result-count+" results";}
+     for r[i] in root.catalog-platforms:Btn{x:24px + mod(i,3)*198px;y:92px + floor(i/3)*43px;width:188px;height:36px;label:(r.checked?"✓   ":"")+r.label;selected:r.checked;hit=>{root.workspace("platforms",i);}}
+     Btn{x:24px;y:360px;width:98px;label:"All";hit=>{root.workspace("platforms",-1);}}
+     Btn{x:132px;y:360px;width:98px;label:"None";hit=>{root.workspace("platforms",-2);}}
+     Btn{x:456px;y:360px;width:154px;label:"Show titles";strong:true;hit=>{root.choose-platforms=false;}}
+   }
+ }
+ if root.stat-inspector:Rectangle{
+   width:100%;height:100%;background:#03060acf;
+   TouchArea{clicked=>{root.stat-inspector=false;}}
+   Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:min(parent.width - 96px,850px);height:parent.height - 106px;background:#141e2b;border-color:#374659;border-width:1px;border-radius:16px;
+     TouchArea{}
+     Txt{x:26px;y:18px;height:32px;width:parent.width - 167px;text:root.game.title+"   /   Stat results";font-size:20px;font-weight:700;}
+     Muted{x:26px;y:52px;height:22px;text:root.definition-view?"Definitions for the current filter · Suggestions are separate from observed values.":"Last read · Committed values and sources only. Unsaved edits are excluded.";}
+     Btn{x:parent.width - 128px;y:22px;width:100px;label:"Close";hit=>{root.stat-inspector=false;}}
+     Field{x:26px;y:86px;width:235px;hint:"Xbox title ID";value<=>root.stats-lookup;accepted=>{root.workspace("open-stat-title",0);}}
+     Btn{x:271px;y:86px;width:171px;label:"Open title stats";hit=>{root.workspace("open-stat-title",0);}}
+     Btn{x:454px;y:86px;width:176px;label:root.definition-view?"Last results":"Stat definitions";hit=>{root.workspace(root.definition-view?"stat-data":"stat-defs",0);}}
+     if !root.private-mode:Btn{x:641px;y:86px;width:163px;label:"Source rows";hit=>{root.workspace("stat-sources",0);}}
+     ScrollView{x:26px;y:141px;width:parent.width - 52px;height:parent.height - 164px;content-height:report.preferred-height;
+       report:=Text{x:2px;width:parent.width - 20px;text:root.stat-report;color:#cfebdf;font-family:"Consolas";font-size:14px;wrap:word-wrap;vertical-alignment:top;}
+     }
+   }
+ }
+ if root.mirror-open:Rectangle{
+    width:100%;height:100%;background:#03060acf;
+    TouchArea{clicked=>{root.classic("clear-pairs","");}}
+    Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:min(parent.width - 80px,900px);height:min(746px,parent.height - 70px);border-radius:16px;background:#141e2b;border-color:#374659;border-width:1px;
+      TouchArea{}
+      Label{x:28px;y:21px;height:20px;text:"ACHIEVEMENT MIRROR    /    READ ONLY";color:#6be8bf;}
+      Txt{x:28px;y:50px;width:parent.width - 285px;height:33px;text:root.game.title;font-size:23px;font-weight:700;}
+      Btn{x:parent.width - 254px;y:25px;width:178px;height:38px;label:root.watch-active?(root.watch-paused?"Monitor paused":"●   Monitoring"):"Monitor changes";selected:root.watch-active;hit=>{root.classic("watch-options","");}}
+      Btn{x:parent.width - 64px;y:25px;width:38px;height:38px;sym:true;glyph:@image-url("../assets/close.svg");hit=>{root.classic("clear-pairs","");}}
+      Paragraph{x:28px;y:85px;width:parent.width - 56px;height:51px;text:root.watch-active?root.watch-target+"   ·   "+root.watch-status:"Select a snapshot to compare it with this game. Pin a pair to remember it, or monitor saved reports, local files or your connected Xbox progress. No progress is submitted.";}
+      if root.mirror-names.length==0:Rectangle{x:28px;y:172px;width:parent.width - 56px;height:161px;background:#192636;border-radius:10px;
+        Txt{x:22px;y:23px;height:28px;text:"No platform snapshots yet";font-size:17px;font-weight:600;}
+        Muted{x:22px;y:56px;height:22px;text:"Choose a Steam, Epic, EA, GOG or Ubisoft achievement snapshot, then reopen Mirror.";}
+        Btn{x:22px;y:98px;width:196px;strong:true;label:"Import snapshots";hit=>{root.classic("clear-pairs","");root.desk("platform-import","");}}
+      }
+      if root.mirror-names.length>0:Rectangle{x:28px;y:148px;width:parent.width - 56px;height:parent.height - 172px;
+       ComboBox{x:0;y:0;width:parent.width - 398px;height:39px;model:root.mirror-names;current-index<=>root.mirror-index;selected(v)=>{root.classic("pair","");}}
+       Btn{x:parent.width - 388px;y:0;width:121px;height:39px;label:root.mirror-pc-first?"PC → Xbox":"Xbox → PC";selected:root.mirror-pc-first;hit=>{root.mirror-pc-first=!root.mirror-pc-first;root.classic("pair","");}}
+       Btn{x:parent.width - 257px;y:0;width:114px;selected:root.mirror-pinned;label:root.mirror-pinned?"Unpin pair":"Pin pair";hit=>{root.classic("pin-pair","");}}
+       Btn{x:parent.width - 134px;y:0;width:134px;selected:root.mirror-mapping;label:"Match names";hit=>{root.mirror-mapping=!root.mirror-mapping;root.classic("pair","");}}
+       Field{x:0;y:51px;width:parent.width - (root.mirror-extra-count>0 ? 381px : 222px);hint:"Search achievements";value<=>root.mirror-query;accepted=>{root.classic("diff","");}}
+       if root.mirror-extra-count>0: Btn{x:parent.width - 369px;y:51px;width:147px;height:41px;label:root.mirror-extras?"✓  Both lists":"Both lists";selected:root.mirror-extras;hit=>{root.mirror-extras=!root.mirror-extras;root.classic("diff","");}}
+       Btn{x:parent.width - 210px;y:51px;width:210px;height:41px;label:root.mirror-diff?"✓  Differences only":"Differences only";selected:root.mirror-diff;hit=>{root.mirror-diff=!root.mirror-diff;root.classic("diff","");}}
+       if root.mirror-rows.length==0:Muted{x:8px;y:root.mirror-mapping?201px:122px;width:parent.width - 16px;height:36px;text:root.mirror-diff?"No confirmed differences for this selection.":"No matching rows. Check the reports and search terms.";}
+       if root.mirror-mapping:Rectangle{x:0;y:100px;width:100%;height:84px;background:#1a2934;border-radius:8px;
+          Muted{x:9px;y:4px;width:parent.width - 336px;height:25px;text:root.mirror-hint!=""?root.mirror-hint:(root.mirror-pc-first?"PC on left, Xbox on right":"Xbox on left, PC on right")+"   ·   "+root.mirror-maps+" saved choices";}
+          Btn{x:parent.width - 318px;y:4px;width:106px;height:26px;label:"All matches";selected:root.mirror-remap;hit=>{if !root.mirror-scanning {root.mirror-remap=!root.mirror-remap;root.classic("pair","");}}}
+          Btn{x:parent.width - 205px;y:4px;width:69px;height:26px;label:"Ignore";hit=>{if root.left-index>=0 && !root.mirror-scanning{root.classic("map-ignore","");}}}
+          Btn{x:parent.width - 129px;y:4px;width:121px;height:26px;label:root.mirror-scanning?"Searching…":root.mirror-hint!="" && root.left-index>=0 && root.right-index>=0?"Next pair":"Suggest pair";hit=>{if !root.mirror-scanning {root.classic("suggest-pair","");}}}
+          ComboBox{x:8px;y:34px;width:(parent.width - 196px)/2;height:37px;enabled:!root.mirror-scanning;model:root.mirror-left;current-index<=>root.left-index;selected(v)=>{root.mirror-hint="";}}
+          ComboBox{x:(parent.width - 196px)/2 + 16px;y:34px;width:(parent.width - 196px)/2;height:37px;enabled:!root.mirror-scanning;model:root.mirror-right;current-index<=>root.right-index;selected(v)=>{root.mirror-hint="";}}
+          Btn{x:parent.width - 170px;y:34px;width:75px;height:37px;label:"Link";strong:root.left-index>=0 && root.right-index>=0;hit=>{if root.left-index>=0 && root.right-index>=0{root.classic("map-save","");}}}
+          Btn{x:parent.width - 86px;y:34px;width:78px;height:37px;label:"Undo";hit=>{if root.mirror-maps>0{root.classic("map-undo","");}}}
+       }
+       ListView{x:0;y:root.mirror-mapping?190px:106px;width:100%;height:parent.height - self.y - 57px;
+        for r in root.mirror-rows:Rectangle{height:56px;
+          Txt{x:6px;y:5px;height:22px;width:parent.width - 154px;text:r.title;font-weight:600;}
+          Muted{x:6px;y:28px;height:18px;width:parent.width - 154px;text:r.subtitle;}
+          Txt{x:parent.width - 138px;width:124px;height:parent.height;horizontal-alignment:right;text:r.value;color:r.value=="Different"?#ffc673:r.value=="Same"?#73e9bd:r.value=="Suggested"?#84c7ff:#b0bdd2;}
+          Rectangle{y:55px;width:100%;height:1px;background:#283645;}
+        }
+       }
+       Muted{x:4px;y:parent.height - 36px;height:30px;text:root.mirror-rows.length+" results   ·   Read only";}
+       Btn{x:parent.width - 314px;y:parent.height - 40px;width:145px;label:"Rescan";hit=>{root.classic("watch-scan","");}}
+       Btn{x:parent.width - 158px;y:parent.height - 40px;width:158px;label:"Export CSV";hit=>{root.classic("mirror-csv","");}}
+      }
+    }
+ }
+ changed mirror-query=>{if root.mirror-open{root.classic("diff","");}}
+ if root.watch-options:Rectangle{
+    width:100%;height:100%;background:#03060acf;
+    TouchArea{clicked=>{root.watch-options=false;}}
+    Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:min(parent.width - 86px,846px);height:min(685px,parent.height - 54px);border-radius:16px;background:#141e2b;border-color:#374659;border-width:1px;
+      TouchArea{}
+      Label{x:25px;y:16px;height:20px;text:"MIRROR   /   PROGRESS MONITOR";color:#6be8bf;}
+      Txt{x:25px;y:43px;height:32px;width:parent.width - 143px;text:root.watch-target;font-size:21px;font-weight:700;}
+      Btn{x:parent.width - 119px;y:22px;width:94px;height:36px;label:"Close";hit=>{root.watch-options=false;}}
+      Paragraph{x:25px;y:82px;width:parent.width - 50px;height:48px;text:"Follow one pair while the app stays open. Local files and saved reports are checked every five seconds. Connected Xbox reads are optional and run at most once every two minutes.";}
+      Rectangle{x:25px;y:137px;width:parent.width - 50px;height:156px;border-radius:10px;background:#0d1722;
+        Label{x:15px;y:12px;width:136px;height:34px;text:"XBOX";}
+        if !root.watch-active:ComboBox{x:146px;y:11px;width:234px;height:35px;model:["Saved report","Xbox JSON file","Connected Xbox"];current-index<=>root.watch-source;}
+        if root.watch-active:Txt{x:146px;y:11px;width:234px;height:35px;text:root.watch-source==2?"Connected Xbox":root.watch-source==1?"Xbox JSON file":"Saved report";}
+        if root.watch-source==1 && !root.watch-active:Btn{x:391px;y:11px;width:124px;height:35px;label:"Select file…";hit=>{root.classic("watch-left","");}}
+        Muted{x:root.watch-source==1 && !root.watch-active?527px:391px;y:11px;width:parent.width - self.x - 12px;height:35px;text:root.watch-source==1?(root.watch-xbox-file==""?"Choose the title export":root.private-mode?"File selected":root.watch-xbox-file):root.watch-source==2?(root.signed?"Uses your current Xbox account":"Sign in to use live reads"):"Uses local imports only";}
+        Label{x:15px;y:60px;width:136px;height:34px;text:"PLATFORM";}
+        if !root.watch-active:Btn{x:146px;y:59px;width:141px;height:35px;label:"Select JSON…";hit=>{root.classic("watch-right","");}}
+        if !root.watch-active && root.watch-other-file!="":Btn{x:296px;y:59px;width:84px;height:35px;label:"Reset";hit=>{root.classic("watch-clear","");}}
+        Muted{x:root.watch-active?146px:391px;y:59px;width:parent.width - self.x - 12px;height:35px;text:root.watch-other-file==""?"Saved snapshot":root.private-mode?"File selected":root.watch-other-file;}
+        Label{x:15px;y:108px;width:136px;height:34px;text:"ALERTS";}
+        ComboBox{x:146px;y:107px;width:234px;height:35px;model:["Both sides","Xbox changes","Platform changes"];current-index<=>root.watch-direction;}
+        Muted{x:391px;y:107px;width:parent.width - self.x - 14px;height:35px;text:"Only confirmed changes trigger alerts.";}
+      }
+      Txt{x:26px;y:303px;height:32px;width:parent.width - 52px;font-weight:600;color:root.watch-paused?#ffc673:#80e7bf;text:root.watch-status;}
+      Label{x:26px;y:350px;height:26px;text:"THIS PAIR   /   SESSION HISTORY";}
+      if root.watch-history.length==0:Muted{x:26px;y:391px;width:parent.width - 52px;height:32px;text:"Updates appear here. Monitoring does not write to either account.";}
+      ListView{x:26px;y:381px;width:parent.width - 52px;height:parent.height - 466px;
+         for r in root.watch-history:Rectangle{height:51px;
+          Txt{x:1px;y:2px;height:23px;width:parent.width - 115px;text:r.title;font-weight:600;}
+          Muted{x:1px;y:24px;height:22px;width:parent.width - 115px;text:r.subtitle;}
+          Muted{x:parent.width - 95px;y:5px;width:92px;height:29px;text:r.value;}
+          Rectangle{y:50px;width:100%;height:1px;background:#283645;}
+         }
+      }
+      if !root.watch-active:Btn{x:25px;y:parent.height - 63px;width:191px;height:39px;label:root.watch-source==2?"Start live Xbox reads":"Start monitoring";strong:true;hit=>{root.classic("watch-start","");}}
+      if root.watch-active:Btn{x:25px;y:parent.height - 63px;width:124px;height:39px;label:root.watch-paused?"Resume":"Pause";strong:true;hit=>{root.classic(root.watch-paused?"watch-resume":"watch-pause","");}}
+      if root.watch-active:Btn{x:160px;y:parent.height - 63px;width:110px;height:39px;label:"Stop";hit=>{root.classic("watch-stop","");}}
+      if root.watch-history.length>0:Btn{x:parent.width - 207px;y:parent.height - 63px;width:182px;height:39px;label:"Export history CSV";hit=>{root.classic("watch-export","");}}
+    }
+ }
+ if root.export-open:Rectangle{
+  width:100%;height:100%;background:#03060acd;
+  TouchArea{clicked=>{root.export-open=false;}}
+  Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:488px;height:228px;background:#121a25;border-color:#304054;border-width:1px;border-radius:17px;
+   TouchArea{}
+   Txt{x:27px;y:23px;height:34px;text:"Export list";font-size:21px;font-weight:700;}
+   Btn{x:parent.width - 63px;y:24px;width:36px;height:36px;sym:true;glyph:@image-url("../assets/close.svg");hit=>{root.export-open=false;}}
+   Paragraph{x:27px;y:69px;width:425px;height:65px;text:"Save the games in the current view, in order. Choose JSON to reopen in Native or CSV for a spreadsheet. Exports can contain personal progress.";}
+   Btn{x:27px;y:157px;width:212px;height:43px;label:"Save JSON";strong:true;hit=>{root.export-open=false;root.action("export");}}
+   Btn{x:250px;y:157px;width:211px;height:43px;label:"Save CSV";hit=>{root.export-open=false;root.action("csv");}}
+  }
+ }
+ if root.device-open:Rectangle{
+   width:100%;height:100%;background:#03060acf;
+   TouchArea{}
+   Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:740px;height:510px;background:#141e2b;border-color:#374659;border-width:1px;border-radius:16px;
+     TouchArea{}
+     Label{x:28px;y:22px;height:20px;text:"OFFLINE COMPANION    /    PHONE OR MAC";color:#6be8bf;}
+     Txt{x:28px;y:48px;width:520px;height:38px;text:root.device-step==0?"Create a private checklist":root.device-step==1?"Confirm the invitation":root.device-step==2?"Open on your other device":root.device-step==3?"Return your goals": "Review selected goals";font-size:23px;font-weight:700;}
+     Btn{x:parent.width - 156px;y:27px;width:128px;height:37px;label:root.device-step>0?"End pairing":"Close";hit=>{root.companion("close");}}
+     if root.device-step>0:Muted{x:28px;y:88px;height:24px;width:parent.width - 56px;text:"Invitation "+root.device-id+"    ·    "+root.device-minutes+" min left    ·    "+root.device-titles[root.device-index];}
+     if root.device-step==0:Rectangle{x:28px;y:105px;width:684px;height:320px;
+       Paragraph{y:0;width:100%;height:52px;text:"Choose a game to share its title, achievement names and saved progress. The page works offline. Your account, statistics and notes stay on this computer.";}
+       Field{x:0;y:78px;width:536px;hint:"Search saved games or enter a catalog title ID";value<=>root.device-query;accepted=>{root.companion("search");}}
+       Btn{x:546px;y:78px;width:138px;height:41px;label:"Search";hit=>{root.companion("search");}}
+       ComboBox{x:0;y:132px;width:100%;height:42px;model:root.device-titles;current-index<=>root.device-index;}
+       Paragraph{x:0;y:187px;width:100%;height:55px;text:"Save the HTML invitation and move it to your device. Keep this window open until the goals are returned. The desktop accepts one reply within 30 minutes.";font-size:13px;}
+       Btn{x:0;y:267px;width:230px;label:"Save invitation…";strong:root.device-index>=0;hit=>{root.companion("save");}}
+     }
+     if root.device-step==1:Rectangle{x:28px;y:130px;width:684px;height:280px;
+       Paragraph{x:0;y:0;width:100%;height:50px;text:"Move the HTML file to your phone or Mac. Open it in a browser with Web Crypto. Confirm the page shows the exact ID below before sharing the key.";}
+       Rectangle{y:73px;width:100%;height:91px;background:#0d1722;border-radius:12px;
+         Txt{width:100%;height:100%;horizontal-alignment:center;text:root.device-id;color:#75e3bf;letter-spacing:5px;font-size:30px;font-weight:700;}}
+       Paragraph{x:0;y:177px;height:49px;width:100%;text:"Give the key only to the intended recipient. Anyone with both the file and key can read the checklist, even after pairing ends.";font-size:13px;}
+       Btn{x:0;y:241px;width:234px;label:"ID matches · Show key";strong:true;hit=>{root.companion("reveal");}}
+     }
+     if root.device-step==2:Rectangle{x:28px;y:137px;width:684px;height:280px;
+       Image{x:0;y:0;width:200px;height:200px;source:root.device-code;image-fit:contain;image-rendering:pixelated;}
+       Paragraph{x:227px;y:0;width:454px;height:70px;text:"Scan this QR with your camera, then paste the text in the invitation. You can also enter the grouped key manually.";}
+       Txt{x:227px;y:85px;width:456px;height:45px;text:root.device-key;color:#82edd2;font-size:17px;font-family:"Consolas";font-weight:600;}
+       Paragraph{x:227px;y:141px;width:452px;height:58px;text:"Your other device will show the checklist. Choose goals and save a reply or copy its text.";font-size:13px;}
+       Btn{x:0;y:234px;width:228px;label:"Hide key and continue";strong:true;hit=>{root.companion("hide");}}
+     }
+     if root.device-step==3:Rectangle{x:28px;y:130px;width:684px;height:287px;
+       Paragraph{x:0;y:0;width:100%;height:63px;text:"Bring the goals file back to this PC and choose it here, or paste the reply text below. You can review each selection before adding it.";}
+       Btn{x:0;y:79px;width:208px;label:"Open goals reply…";strong:true;hit=>{root.companion("read");}}
+       Btn{x:218px;y:79px;width:135px;label:"Show key";hit=>{root.companion("reveal");}}
+       Field{x:0;y:155px;width:500px;hint:"Paste the reply beginning with ALG1.";value<=>root.device-reply;accepted=>{root.companion("paste");}}
+       Btn{x:512px;y:155px;width:172px;height:41px;label:"Preview reply";hit=>{root.companion("paste");}}
+       Paragraph{x:0;y:219px;width:100%;height:46px;text:"Ending the pairing drops the key from this app. A previously shared file and key can still open the checklist.";font-size:13px;}
+     }
+     if root.device-step==4:Rectangle{x:28px;y:130px;width:684px;height:286px;
+       Muted{x:0;y:0;width:100%;height:26px;text:root.device-preview.length+" selected   ·   Existing goals are kept. Xbox progress stays unchanged.";}
+       ListView{x:0;y:39px;width:100%;height:174px;
+         for n in root.device-preview:Rectangle{height:36px;
+           Txt{x:4px;width:parent.width - 10px;height:34px;text:n;}
+           Rectangle{y:35px;height:1px;width:100%;background:#2b384a;}
+         }
+       }
+       Btn{x:0;y:236px;width:195px;label:"Add local goals";strong:true;hit=>{root.companion("accept");}}
+       Btn{x:205px;y:236px;width:128px;label:"Go back";hit=>{root.companion("back");}}
+     }
+     Paragraph{x:28px;y:427px;width:684px;height:59px;font-size:13px;color:#a6c8d8;text:root.device-message;}
+   }
+ }
+ if root.tools-open:Rectangle{
+  width:100%;height:100%;background:#03060cca;
+  TouchArea{clicked=>{root.tools-open=false;}}
+  Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:746px;height:min(root.height - 42px,660px);background:#121a25;border-color:#304054;border-width:1px;border-radius:18px;
+   TouchArea{}
+   if !root.show-picture:Rectangle{x:27px;y:26px;width:40px;height:40px;border-radius:11px;background:#1f4339;Icon{width:24px;height:24px;source:@image-url("../assets/game.svg");colorize:#66e8bc;}}
+   if root.show-picture:ProfilePicture{x:27px;y:26px;width:40px;height:40px;portrait:root.gamerpic;}
+   Txt{x:82px;y:22px;height:28px;font-size:21px;font-weight:700;text:"Xbox & tools";}
+   Muted{x:82px;y:51px;height:17px;text:root.signed ? (root.private-mode?"Xbox connected":root.xbox-label) : "Native   ·   Local workspace";}
+   Btn{x:parent.width - 63px;y:28px;width:36px;height:36px;sym:true;glyph:@image-url("../assets/close.svg");hit=>{root.tools-open=false;}}
+   for label[i] in ["Account","Store","Research","Tracker","Progress","Players"]:Btn{x:27px + 117px*i;y:91px;width:109px;label:label;selected:root.tools-tab==i;hit=>{root.tools-tab=i;root.status="";if i==0{root.tool("account");}if i==4{root.tool("platforms");}}}
+   Rectangle{x:27px;y:154px;width:parent.width - 54px;height:parent.height - 178px;
+    if root.tools-tab==0:Rectangle{
+     width:100%;height:100%;
+     Label{x:0;y:0;text:"XBOX PROFILE";color:#6be8bf;}
+     Txt{x:0;y:28px;height:33px;width:parent.width;text:root.signed?(root.private-mode?"Xbox connected":root.xbox-label):root.login-options?"Sign in with Microsoft":"Xbox library on this PC";font-weight:600;font-size:23px;}
+     if !root.signed && !root.login-options && !root.saved-login:Rectangle{y:77px;width:100%;height:parent.height - 77px;
+      Paragraph{x:0;y:0;width:parent.width;height:52px;text:"Use Connect Xbox in the main window to sign in with Windows. You can also load a saved library from Cached Artwork.";}
+      Btn{x:0;y:61px;width:202px;strong:true;label:"Open Cached Artwork";hit=>{root.tool("open-classic");}}
+      Btn{x:214px;y:61px;width:164px;label:"Open Xbox app";hit=>{root.tool("open-xbox");}}
+      Rectangle{x:0;y:121px;width:100%;height:1px;background:#2c3747;}
+      Label{x:0;y:140px;height:18px;text:"SAVED LIBRARY";color:#6be8bf;}
+      Paragraph{x:0;y:166px;width:parent.width;height:46px;text:root.cache-summary;}
+      Btn{x:0;y:218px;width:202px;strong:true;label:"Load latest library";hit=>{root.action("latest-library");}}
+      Btn{x:214px;y:218px;width:164px;label:"Choose file";hit=>{root.action("snapshot");}}
+      Btn{x:390px;y:218px;width:202px;label:"Microsoft sign-in";hit=>{root.login-options=true;}}
+      Paragraph{x:0;y:274px;width:parent.width;height:46px;text:"Saved libraries refresh every 10 seconds. Choose Microsoft sign-in for more options, including browser sign-in.";}
+     }
+     if !root.signed && (root.login-options || root.saved-login):Rectangle{y:77px;width:100%;height:parent.height - 77px;
+      if !root.saved-login:Rectangle{x:0;y:0;width:100%;height:216px;
+       Paragraph{x:0;y:0;width:parent.width;height:41px;text:"Use Windows sign-in for Xbox. To use your own registered app or sign in with a browser, enter your public client ID.";}
+       Field{x:0;y:50px;width:parent.width;value<=>root.client-id;hint:"Application (client) ID from Microsoft Entra";accepted=>{root.tool("connect-windows");}}
+       Btn{x:0;y:103px;width:190px;label:"Sign in with Windows";strong:true;hit=>{root.tool("connect-windows");}}
+       Btn{x:202px;y:103px;width:148px;label:"Use browser";hit=>{root.tool("connect");}}
+       Btn{x:362px;y:103px;width:161px;label:"Registration help";hit=>{root.tool("setup");}}
+       if root.client-id!="":Btn{x:535px;y:103px;width:137px;label:"Forget ID";hit=>{root.tool("forget-id");}}
+       Btn{x:0;y:160px;width:202px;selected:root.remember-login;label:root.remember-login?"✓  Sign in automatically":"Sign in automatically";hit=>{root.remember-login=!root.remember-login;}}
+       Paragraph{x:218px;y:154px;width:parent.width - 218px;height:53px;text:root.remember-login?"Windows protects your saved sign-in on this PC. Browser sign-in requests offline access.":"This session ends when you close Native.";}
+      }
+      if root.saved-login:Rectangle{x:0;y:0;width:100%;height:216px;
+       Paragraph{x:0;y:0;width:parent.width;height:63px;text:"Native has a saved sign-in. Retry to reconnect without a prompt, or forget it to choose another account or sign in again.";}
+       Btn{x:0;y:86px;width:176px;strong:true;label:"Retry sign-in";hit=>{root.tool("retry-login");}}
+       Btn{x:188px;y:86px;width:195px;label:"Forget saved sign-in";hit=>{root.tool("signout");}}
+      }
+      Rectangle{x:0;y:219px;width:100%;height:1px;background:#2c3747;}
+      Label{x:0;y:237px;height:18px;text:"LOCAL OPTIONS";}
+      Btn{x:0;y:268px;width:194px;label:root.saved-login?"Open local snapshot":"Back to library";hit=>{if root.saved-login{root.action("snapshot");}else{root.login-options=false;}}}
+      Btn{x:206px;y:268px;width:151px;label:"Import reports…";hit=>{root.tool("many");}}
+      Btn{x:369px;y:268px;width:193px;label:"Check Windows sign-in";hit=>{root.tool("check-windows");}}
+     }
+     if root.signed:Rectangle{y:77px;width:100%;height:parent.height - 77px;
+      Paragraph{x:0;y:0;width:parent.width;height:51px;text:root.saved-login?"Automatic sign-in is on for this profile. Sign out to remove it from Native on this PC.":"Connected for this session. Closing Native ends the connection.";}
+      Btn{x:0;y:74px;width:204px;label:root.history-ready?"Refresh history":"Load history";strong:true;hit=>{root.tool("history");}}
+      Btn{x:216px;y:74px;width:181px;label:"Refresh profile";hit=>{root.tool("profile");}}
+      Btn{x:409px;y:74px;width:151px;label:"Sign out";hit=>{root.tool("signout");}}
+      if root.history-ready:Btn{x:0;y:125px;width:204px;label:"Return to history";hit=>{root.tool("show-history");}}
+      if root.history-ready:Btn{x:216px;y:125px;width:181px;label:"Check 5 games";hit=>{root.tool("missing");}}
+      Rectangle{x:0;y:186px;width:100%;height:1px;background:#2c3747;}
+      Txt{x:0;y:200px;height:24px;text:"YOUR XBOX ACTIVITY   ·   PRESENCE & EVENT TOKEN";color:#70e8bb;font-size:12px;}
+      Paragraph{x:0;y:226px;width:parent.width;height:40px;text:root.presence-text;}
+      Muted{x:0;y:266px;width:parent.width;height:22px;font-size:12px;color:root.event-token-ready?#78ebbf:#96a3b4;text:(root.event-token-status!=""?root.event-token-status:"Event token not retrieved yet") + (root.spoof-status!=""?"   ·   "+root.spoof-status:"");}
+      Btn{x:0;y:299px;width:154px;label:"Read activity";hit=>{root.tool("presence");}}
+      if root.presence-ready:Btn{x:164px;y:299px;width:166px;label:"Open reported game";hit=>{root.tool("active-game");}}
+      Btn{x:340px;y:299px;width:164px;selected:root.spoofing;label:root.spoofing?"Stop spoofing":"Spoof game";hit=>{root.tool(root.spoofing?"spoof-stop":"spoof-start");}}
+      Btn{x:514px;y:299px;width:178px;selected:root.event-token-ready;label:root.event-token-ready?"Refresh event token":"Get event token";hit=>{root.tool("event-token");}}
+     }
+    }
+    if root.tools-tab==5:Rectangle{
+     width:100%;height:100%;
+     Label{x:0;y:0;width:parent.width;height:20px;text:"XBOX   /   GAMERTAG LOOKUP";color:#76eac2;}
+     Muted{x:0;y:23px;width:parent.width;height:24px;text:root.signed?"Only games visible to this Xbox account are shown. Results stay separate from your library.":"Sign in to Xbox to look up visible profiles.";}
+     Field{x:0;y:59px;width:parent.width - 180px;hint:"Gamertag";value<=>root.player-tag;accepted=>{if !root.job-busy{root.workspace("player-find",0);}}}
+     Btn{x:parent.width - 168px;y:59px;width:168px;label:root.job-busy?"Cancel request":"Look up profile";strong:true;hit=>{if root.job-busy{root.tool("cancel");}else{root.workspace("player-find",0);}}}
+     Btn{x:0;y:110px;width:198px;height:34px;label:"Exclude zero score";selected:root.exclude-zero;hit=>{root.exclude-zero=!root.exclude-zero;root.workspace("player-filter",0);}}
+     Btn{x:208px;y:110px;width:185px;height:34px;label:"Exclude Xbox 360";selected:root.exclude-360;hit=>{root.exclude-360=!root.exclude-360;root.workspace("player-filter",0);}}
+     if root.player-rows.length>0:Btn{x:parent.width - 147px;y:110px;width:147px;height:34px;label:"Export CSV";hit=>{root.workspace("player-export",0);}}
+     Muted{x:1px;y:153px;width:parent.width;height:24px;text:root.player-label==""?"":(root.private-mode?"Selected player":root.player-label)+"    ·    "+root.player-rows.length+(root.player-rows.length==1?" game":" games");}
+     ListView{x:0;y:184px;width:parent.width;height:parent.height - 190px;
+       for row in root.player-rows:Rectangle{height:56px;
+         Txt{x:0;y:0;height:26px;width:parent.width - 219px;text:row.title;font-weight:600;}
+         Muted{x:0;y:25px;height:22px;width:parent.width - 219px;text:row.subtitle;}
+         Txt{x:parent.width - 215px;y:8px;height:29px;width:203px;text:row.value;color:#86e1bd;horizontal-alignment:right;}
+       }
+     }
+    }
+    if root.tools-tab==1:Rectangle{
+     width:100%;height:100%;
+     Label{x:0;y:1px;text:"MICROSOFT STORE   /   US";color:#76eac2;}
+     Field{x:0;y:33px;width:parent.width - 137px;value<=>root.product;edited=>{root.tool("store-clear");}hint:"Xbox Store product link or 12-character product ID";accepted=>{root.tool("store");}}
+     Btn{x:parent.width - 126px;y:33px;width:126px;height:41px;label:"Look up";strong:true;hit=>{root.tool("store");}}
+     Muted{x:0;y:84px;height:24px;text:"Lookup uses the product ID and the market in the link. No sign-in needed.";}
+     Txt{x:0;y:130px;height:34px;width:parent.width;text:root.store-name;font-size:21px;font-weight:600;}
+     if root.store-rows.length>0:Btn{x:0;y:parent.height - 42px;width:182px;label:"Open Store page";sym:true;glyph:@image-url("../assets/open.svg");hit=>{root.tool("store-page");}}
+     if root.store-title-id!="":Btn{x:192px;y:parent.height - 42px;width:155px;label:"Copy title ID";hit=>{root.classic("copy",root.store-title-id);}}
+     if root.store-title-id!="":Btn{x:357px;y:parent.height - 42px;width:183px;label:"Open achievements";strong:true;hit=>{root.tool("store-open");}}
+    }
+    if root.tools-tab==2:Rectangle{
+     width:100%;height:100%;
+     Label{x:0;y:0;text:"LOCAL LIBRARY";color:#76eac2;}
+     Paragraph{x:0;y:21px;width:parent.width;height:50px;text:root.research-text;}
+     Btn{x:0;y:89px;width:181px;strong:true;label:"Compare snapshots";hit=>{root.tool("compare");}}
+     Btn{x:194px;y:89px;width:185px;label:"Import reports…";hit=>{root.tool("many");}}
+     Btn{x:392px;y:89px;width:175px;label:"Export changes";hit=>{root.tool("compare-export");}}
+     Btn{x:0;y:152px;width:251px;label:"Steam converter folder…";hit=>{root.workspace("converter",0);}}
+     Muted{x:0;y:201px;width:parent.width;height:28px;text:"Opens your existing save-converter workspace in Explorer.";}
+     Muted{x:0;y:parent.height - 35px;height:26px;text:"Imports use title IDs and retain the two latest local reports of each type.";}
+    }
+    if root.tools-tab==3:Rectangle{
+     width:100%;height:100%;
+     Label{x:0;y:0;height:19px;text:"TRACKED GAMES     /     "+root.queue-rows.length;color:#76eac2;}
+     Paragraph{x:0;y:26px;width:parent.width;height:51px;text:"Use Track game in a title’s details to follow its progress here. Your tracker stays on this PC. Select a row to return to the game.";}
+     Btn{x:0;y:parent.height - 42px;width:183px;label:"Export with notes";hit=>{root.tool("tracking-export");}}
+    }
+    if root.tools-tab==4:Rectangle{
+     width:100%;height:100%;
+     Label{x:0;y:0;height:19px;text:"LOCAL LIBRARY";color:#6be8bf;}
+     for choice[i] in ["By platform","Closest to completion","Unverified totals"]:Btn{x:i*232px;y:34px;width:222px;label:choice;selected:root.insight-mode==i;hit=>{root.tool(i==0?"platforms":i==1?"remaining":"audit");}}
+     Paragraph{x:0;y:81px;width:parent.width;height:47px;text:root.insight-mode==0?"Each title counts once. Percentages use earned achievements divided by available achievements for games with verified totals.":root.insight-mode==1?"Games in progress, ordered by the fewest achievements left. Choose a title to open its details.":"Missing, unverified or inconsistent progress. Open a game to inspect its local definitions or import a report.";}
+     ListView{x:0;y:145px;width:parent.width;height:parent.height - self.y - 58px;
+      for line in root.insight-rows:Rectangle{height:61px;
+       Txt{x:0;y:6px;width:parent.width - 109px;height:24px;font-weight:600;text:line.title;}
+       Muted{x:0;y:31px;width:parent.width - 102px;height:21px;text:line.subtitle;}
+       Txt{x:parent.width - 98px;width:86px;height:parent.height;horizontal-alignment:right;text:root.insight-mode==0?line.value:"Open  ›";color:#75e4c2;}
+       Rectangle{y:parent.height - 1px;width:parent.width;height:1px;background:#273545;}
+       if root.insight-mode!=0:TouchArea{mouse-cursor:pointer;clicked=>{root.queue(line.value,false);}}
+      }
+     }
+     if root.insight-rows.length==0:Muted{x:0;y:156px;height:26px;text:"No matching games in the local library.";}
+     Btn{x:0;y:parent.height - 42px;width:211px;label:root.insight-mode==0?"Export all games · CSV":"Export these games · CSV";hit=>{root.tool("audit-csv");}}
+    }
+    if root.tools-tab>0 && root.tools-tab<4:ListView{x:0;y:root.tools-tab==1?179px:root.tools-tab==2?148px:93px;width:parent.width;height:parent.height - self.y - 59px;
+     for row in (root.tools-tab==1?root.store-rows:root.tools-tab==2?root.comparison-rows:root.queue-rows):Rectangle{
+      height:64px;
+      Txt{x:0;y:7px;height:24px;width:parent.width - 124px;font-weight:600;text:row.title;}
+      Muted{x:0;y:32px;height:21px;width:parent.width - 130px;text:row.subtitle;}
+      if root.tools-tab!=3:Txt{width:112px;x:parent.width - 123px;height:parent.height;horizontal-alignment:right;text:row.value;color:#75e4c2;}
+      Rectangle{x:0;y:63px;height:1px;width:parent.width;background:#273545;}
+      if root.tools-tab==3:TouchArea{mouse-cursor:pointer;clicked=>{root.queue(row.value,false);}}
+      if root.tools-tab==3:Btn{x:parent.width - 102px;y:13px;width:93px;label:"Remove";hit=>{root.queue(row.value,true);}}
+     }
+    }
+   }
+  }
+ }
+ if root.setup-open:Rectangle{
+  width:100%;height:100%;background:#03060aee;TouchArea{clicked=>{root.setup-open=false;}}
+  Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:746px;height:620px;background:#121a25;border-color:#304054;border-width:1px;border-radius:18px;
+   TouchArea{}
+   Txt{x:27px;y:22px;height:33px;text:"Microsoft Entra setup";font-size:23px;font-weight:600;}
+   Btn{x:parent.width - 64px;y:22px;width:36px;sym:true;glyph:@image-url("../assets/close.svg");hit=>{root.setup-open=false;}}
+   Paragraph{x:27px;y:69px;width:692px;height:70px;text:"Use a directory where you can register apps. If Microsoft Services rejects your account, check Azure’s directory list. You can still use the local library.";}
+   Paragraph{x:27px;y:138px;width:692px;height:177px;text:"1. Choose App registrations → New registration. Use Achievement Labs Native and enable personal Microsoft accounts.\n2. In Authentication, add Mobile and desktop applications. For the browser, add http://localhost. For Windows, replace {client_id} below with your application ID.\n\nms-appx-web://microsoft.aad.brokerplugin/{client_id}\n\n3. Enter the Application (client) ID from Overview below. Never enter a secret.";}
+   Field{x:27px;y:331px;width:692px;value<=>root.client-id;hint:"Application (client) ID";accepted=>{root.tool("check-registration");}}
+   Btn{x:27px;y:389px;width:310px;label:root.legacy-redirect?"Return address · original fixed port":"Return address · localhost";hit=>{root.legacy-redirect=!root.legacy-redirect;}}
+   Paragraph{x:27px;y:442px;width:692px;height:65px;text:root.legacy-redirect?"Use only for an existing registration with http://127.0.0.1:53697/callback. Otherwise choose localhost.":"The local check validates the ID format and opens a temporary return port. It cannot confirm Microsoft's permissions. Complete sign-in to test access.";}
+   Btn{x:27px;y:546px;width:206px;label:"Open registration portal";hit=>{root.tool("portal");}}
+   Btn{x:247px;y:546px;width:190px;label:"Check local setup";hit=>{root.tool("check-registration");}}
+   Btn{x:451px;y:546px;width:268px;strong:true;label:"Back to account";hit=>{root.setup-open=false;}}
+  }
+ }
+ if root.desk-open:Rectangle{
+  width:100%;height:100%;background:#03060bd9;
+  TouchArea{clicked=>{root.desk("close","");}}
+  Rectangle{x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;width:960px;height:min(root.height - 44px,706px);background:#121923;border-radius:17px;border-width:1px;border-color:#344252;clip:true;
+   TouchArea{}
+   Rectangle{x:1px;y:1px;width:210px;height:parent.height - 2px;background:#0e151f;
+    Icon{x:23px;y:29px;width:26px;height:26px;colorize:#64e5b3;source:@image-url("../assets/layers.svg");}
+    Txt{x:60px;y:24px;height:36px;text:"Workspace";font-size:19px;font-weight:700;}
+    for nav[i] in [{n:"Play session",ic:@image-url("../assets/clock.svg")},{n:"Tracked games",ic:@image-url("../assets/target.svg")},{n:"Platforms",ic:@image-url("../assets/game.svg")},{n:"Combine lists",ic:@image-url("../assets/books.svg")},{n:"Local backup",ic:@image-url("../assets/folder.svg")},{n:"Appearance",ic:@image-url("../assets/settings.svg")}]:Nav{x:12px;y:93px + i*49px;width:186px;selected:root.desk-tab==i;glyph:nav.ic;label:nav.n;hit=>{root.desk("page",i+"");}}
+    Btn{x:18px;y:parent.height - 95px;width:174px;height:42px;label:"Toggle overlay";strong:true;hit=>{root.desk("overlay","");}}
+    Muted{x:15px;y:parent.height - 47px;height:26px;width:180px;horizontal-alignment:center;text:root.key-on?"Ctrl + Alt + L":"Shortcut off";font-size:12px;}
+   }
+   Btn{x:parent.width - 61px;y:23px;width:36px;height:36px;sym:true;glyph:@image-url("../assets/close.svg");hit=>{root.desk("close","");}}
+   Rectangle{x:239px;y:26px;width:692px;height:parent.height - 51px;
+    Label{x:0;y:0;height:18px;text:"ACHIEVEMENT LABS     /     LOCAL";color:#6be8bf;}
+    Txt{x:0;y:28px;height:40px;width:610px;text:root.desk-tab==0?"Play session":root.desk-tab==1?"Tracked games":root.desk-tab==2?(root.platform-detail?"Platform achievements":"Other platforms"):root.desk-tab==3?"Combine libraries":root.desk-tab==4?"Back up and restore":"Appearance & controls";font-size:25px;font-weight:700;}
+    Paragraph{x:0;y:71px;width:685px;height:53px;text:root.desk-summary;}
+    if root.desk-tab==0:Rectangle{y:140px;width:100%;height:110px;
+     Btn{x:0;y:0;width:183px;strong:true;label:root.session-active?"End session":"Start session";hit=>{root.desk("session","");}}
+     Btn{x:195px;y:0;width:168px;label:"Reload library";hit=>{root.desk("session-read","");}}
+     if root.session-active:Btn{x:375px;y:0;width:164px;label:"Save report";hit=>{root.desk("session-save","");}}
+     Paragraph{x:0;y:50px;width:680px;height:58px;text:"Compares the saved local library with its state when you started. Updates follow that file. Save a report before ending the session to keep the changes.";}
+    }
+    if root.desk-tab==1:Rectangle{y:140px;width:100%;height:50px;
+     Field{x:0;width:369px;value<=>root.desk-search;hint:"Search tracked games";accepted=>{root.desk("filter","");}}
+     Btn{x:382px;width:196px;label:"Export reports & notes";hit=>{root.desk("tracked-bundle","");}}
+    }
+    if root.desk-tab==2:Rectangle{y:137px;width:100%;height:112px;
+     if !root.platform-detail:Btn{y:0;x:0;width:175px;strong:true;label:"Refresh installs";hit=>{root.desk("scan-installations","");}}
+     if !root.platform-detail:Btn{y:0;x:184px;width:141px;label:"Scan folder…";hit=>{root.desk("scan-folder","");}}
+     if !root.platform-detail:Btn{y:0;x:334px;width:176px;label:"Import snapshots";hit=>{root.desk("platform-import","");}}
+     Btn{y:0;x:root.platform-detail?575px:522px;width:root.platform-detail?104px:157px;label:"Export CSV";hit=>{root.desk("platform-csv","");}}
+     if root.platform-detail:Btn{y:0;x:0;width:87px;label:"‹ Games";hit=>{root.desk("page","2");}}
+     if root.platform-detail:Btn{y:0;x:94px;width:109px;label:"Reference…";hit=>{root.desk("platform-reference","");}}
+     if root.platform-detail:Btn{y:0;x:210px;width:133px;label:"Save snapshot";hit=>{root.desk("platform-save","");}}
+     if root.platform-detail && root.platform-previous:Btn{y:0;x:350px;width:119px;label:"Swap backup";hit=>{root.desk("platform-undo","");}}
+     if root.platform-detail:Btn{y:0;x:476px;width:92px;label:"Remove…";hit=>{root.desk("platform-remove","");}}
+     Field{x:0;y:53px;width:252px;value<=>root.desk-search;hint:root.platform-detail?"Search achievements":"Search titles, platforms or game IDs";accepted=>{root.desk("filter","");}}
+     if !root.platform-detail:ComboBox{x:262px;y:53px;width:198px;height:41px;model:["Title A to Z","Title Z to A","Most complete","Least complete","Most earned","Game ID"];current-index<=>root.platform-sort;selected(v)=>{root.desk("filter","");}}
+     if root.platform-detail:ComboBox{x:262px;y:53px;width:198px;height:41px;model:["Original order","Name · A to Z","Rarest first","Newest first","Earned first","Oldest first","Name · Z to A","Most common","Locked first"];current-index<=>root.platform-sort;selected(v)=>{root.desk("filter","");}}
+     if root.platform-detail:ComboBox{x:470px;y:53px;width:209px;height:41px;model:["All results","Earned","Locked","Rare · ≤5%","Unknown","My plan"];current-index<=>root.desk-filter;selected(v)=>{root.desk("filter","");}}
+     if !root.platform-detail:ComboBox{x:470px;y:53px;width:209px;height:41px;model:["All platforms","Steam","EA","Epic","GOG","Ubisoft"];current-index<=>root.desk-filter;selected(v)=>{root.desk("filter","");}}
+    }
+    if root.desk-tab==3:Rectangle{y:139px;width:100%;height:110px;
+     Btn{y:0;x:0;width:192px;strong:true;label:"Choose history JSON";hit=>{root.desk("merge-choose","");}}
+     if root.merge-ready:Btn{y:0;x:204px;width:202px;label:"Save combined copy";hit=>{root.desk("merge-save","");}}
+     Btn{y:0;x:420px;width:201px;label:"Export library totals";hit=>{root.desk("totals","");}}
+     Paragraph{x:0;y:45px;width:660px;height:58px;text:"Matches by Xbox title ID. Saved games stay in the list. Older or unknown progress is skipped. Use exports for the same player only.";}
+    }
+    if root.desk-tab==4:Rectangle{y:139px;width:100%;height:112px;
+     Btn{y:0;x:0;width:176px;strong:true;label:"Save backup";hit=>{root.desk("backup","");}}
+     Btn{y:0;x:189px;width:179px;label:"Restore missing";hit=>{root.desk("restore","");}}
+     Paragraph{x:0;y:45px;width:677px;height:58px;text:"Includes Stats, definitions, Mirror links, pins, platform snapshots and plans. Save your library separately. Backups can contain player IDs and progress. Keep them private.";}
+    }
+    if root.desk-tab==5:Rectangle{y:135px;width:100%;height:parent.height - 140px;
+     Rectangle{x:0;y:0;width:100%;height:148px;background:#192332;border-radius:12px;
+      Txt{x:17px;y:12px;height:27px;text:"Completed games";font-weight:600;}
+      for sw[i] in [{hex:"#F6CC78",c:#f6cc78},{hex:"#69EAC1",c:#69eac1},{hex:"#88ACFF",c:#88acff},{hex:"#BC9CFF",c:#bc9cff},{hex:"#F993AD",c:#f993ad}]:Rectangle{
+       x:17px + i*49px;y:57px;width:35px;height:35px;border-radius:18px;background:sw.c;border-width:root.colour-input==sw.hex?3px:0px;border-color:white;
+       TouchArea{mouse-cursor:pointer;clicked=>{root.desk("color",sw.hex);}}
+      }
+      Field{x:291px;y:53px;width:155px;hint:"#RRGGBB";value<=>root.colour-input;accepted=>{root.desk("color","");}}
+      Btn{x:458px;y:53px;width:91px;label:"Apply";hit=>{root.desk("color","");}}
+      Btn{x:559px;y:53px;width:113px;label:"Reset";hit=>{root.desk("color","#F6CC78");}}
+      Rectangle{x:17px;y:116px;width:654px;height:6px;border-radius:3px;background:root.completion-colour;}
+     }
+     for choice[i] in [{n:"Highlight completed rows",d:"Tint the row for each game at 100%.",k:"fill",on:root.filled},{n:"Base game badge",d:"Show the base game flag from the library snapshot.",k:"mythic",on:root.mythics},{n:"Overlay shortcut",d:"Use Ctrl + Alt + L while Native is running.",k:"key",on:root.key-on}]:Rectangle{
+      y:162px + i*83px;width:100%;height:75px;border-radius:10px;background:#171f2b;
+      Txt{x:17px;y:12px;height:23px;font-weight:600;text:choice.n;}
+      Muted{x:17px;y:38px;height:22px;text:choice.d;}
+      Btn{x:parent.width - 136px;y:18px;width:116px;label:choice.on?"On":"Off";selected:choice.on;hit=>{root.desk(choice.k,"");}}
+     }
+    }
+    if root.desk-tab<5:Rectangle{y:root.desk-tab==1?202px:255px;width:100%;height:parent.height - self.y;
+     Rectangle{x:0;y:0;height:1px;width:100%;background:#2b3847;}
+     if root.desk-rows.length==0:Rectangle{x:0;y:20px;width:100%;height:parent.height - 30px;background:#161f2b;border-radius:12px;
+      Icon{x:(parent.width - 34px)/2;y:parent.height/2 - 60px;width:34px;height:34px;source:@image-url("../assets/layers.svg");colorize:#689687;}
+      Paragraph{x:49px;y:parent.height/2 - 22px;width:parent.width - 98px;height:72px;horizontal-alignment:center;text:root.desk-tab==0?(root.session-active?"No library changes since this session began.":"Start a session to record the current counts."):root.desk-tab==1?"Track a game or pin a goal from its achievement list.":root.desk-tab==2?(root.platform-detail?(root.desk-filter==5?"No planned achievements match. Select All results and click an unearned achievement to plan it.":"No matching achievements. Installation records list titles only. Import a progress snapshot to see achievements."):"Refresh installs for Steam, Epic, GOG, EA and Ubisoft. Scan a Steam library, Epic manifests or GOG game folder, or import a progress snapshot."):"Changes from a second library will appear here.";}
+     }
+     if root.desk-rows.length>0:ListView{y:3px;width:100%;height:parent.height - 5px;
+      for row in root.desk-rows:Rectangle{height:root.platform-detail?80px:65px;
+       background:row-touch.has-hover && row-touch.enabled?#182532:transparent;
+       Txt{x:5px;y:7px;width:parent.width - 180px;height:23px;text:row.title;font-weight:600;}
+       Paragraph{x:5px;y:30px;width:parent.width - 178px;height:root.platform-detail?46px:25px;text:row.subtitle;font-size:12px;color:#99b2c7;overflow:elide;}
+       Txt{x:parent.width - 164px;y:0;width:151px;height:parent.height;horizontal-alignment:right;text:row.value;color:#79e7bb;}
+       Rectangle{y:parent.height - 1px;width:100%;height:1px;background:#283343;}
+       row-touch:=TouchArea{enabled:root.desk-tab==1||(root.desk-tab==2 && row.key!="");mouse-cursor:pointer;clicked=>{root.desk(root.desk-tab==1?"open-track":root.platform-detail?"platform-plan":"platform-game",row.key);}}
+       if root.desk-tab==1:Btn{x:parent.width - 156px;y:14px;width:91px;label:"Untrack";hit=>{root.desk("remove-track",row.key);}}
+      }
+     }
+    }
+   }
+  }
+ }
+ if root.job-busy:Rectangle{x:(parent.width - self.width)/2;y:parent.height - 74px;width:565px;height:57px;background:#1d3740;border-radius:10px;
+  Txt{x:17px;height:parent.height;width:430px;text:root.job-text;}
+  Btn{x:parent.width - 111px;y:9px;width:100px;label:"Cancel";hit=>{root.tool("cancel");}}
+ }
+ if root.notice!="":Rectangle{x:(parent.width - self.width)/2;y:8px;width:min(680px,parent.width - 80px);height:46px;background:#102e2a;border-width:1px;border-color:root.accent;border-radius:9px;
+Txt{x:14px;width:parent.width - 50px;height:parent.height;text:root.notice;color:#d4ffec;}
+Txt{x:parent.width - 26px;height:parent.height;text:"×";}
+TouchArea{mouse-cursor:pointer;clicked=>{root.notice="";}}
+}
+// Keep transient notices off the delay fields even at the shortest window height.
+if root.status!="":Rectangle{x:(parent.width - self.width)/2;y:root.detail && root.tab==6 ? 55px : parent.height - 129px;width:min(648px,parent.width - 50px);height:59px;background:#26344a;border-width:1px;border-color:#495b72;border-radius:11px;
+  Text{x:16px;width:parent.width - 62px;height:parent.height;text:root.status;color:white;wrap:word-wrap;vertical-alignment:center;font-size:13px;}
+  Icon{x:parent.width - 34px;source:@image-url("../assets/close.svg");}
+  TouchArea{mouse-cursor:pointer;clicked=>{root.status="";}}
+ }
+}
+

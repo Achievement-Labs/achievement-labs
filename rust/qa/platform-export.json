@@ -1,0 +1,29 @@
+{
+  "SchemaVersion": 1,
+  "Platform": "GOG",
+  "GameId": "demo",
+  "Title": "The Lantern Trail",
+  "AccountId": "sample",
+  "CatalogComplete": true,
+  "Achievements": [
+    {
+      "Id": "1",
+      "Name": "In the foothills",
+      "Description": "Reach the first campsite.",
+      "Unlocked": true,
+      "GlobalPercent": 76.15
+    },
+    {
+      "Id": "2",
+      "Name": "After dusk",
+      "Description": "Finish the trail by lantern light.",
+      "Unlocked": false,
+      "GlobalPercent": 3.71
+    },
+    {
+      "Id": "3",
+      "Name": "A long way home",
+      "Description": "Travel the whole route on foot."
+    }
+  ]
+}

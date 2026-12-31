@@ -1,0 +1,491 @@
+[
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      },
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "2": 1611234567,
+      "1": 1609459200
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "2": 1611234567
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "ONE!",
+        "points": 5,
+        "seconds": 1609459200
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "1": 1609459200
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": null
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "2": 1611234567
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "One",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Dos",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "1": 1609459200,
+      "2": 1611234567
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "2",
+        "name": "Dos",
+        "points": 10,
+        "seconds": 1611234567
+      },
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 5,
+        "seconds": 1609459200
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "2": 1611234567,
+      "1": 1609459200
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 5,
+        "seconds": 1609459200
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Dos",
+        "points": 11,
+        "seconds": 1611234567
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "1",
+        "name": "Dos",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Uno",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Dos",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "1": 1609459200
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Dos",
+        "points": 10,
+        "seconds": null
+      }
+    ],
+    "accepted": true,
+    "result": {
+      "1": 1609459200
+    }
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 0,
+        "seconds": 1609459200
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "Uno",
+        "points": 0,
+        "seconds": 1609459200
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  },
+  {
+    "catalog": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": 1609459200
+      },
+      {
+        "id": "2",
+        "name": "Two",
+        "points": 10,
+        "seconds": 1611234567
+      }
+    ],
+    "rows": [
+      {
+        "id": "1",
+        "name": "One",
+        "points": 5,
+        "seconds": null
+      }
+    ],
+    "accepted": false,
+    "result": {}
+  }
+]
